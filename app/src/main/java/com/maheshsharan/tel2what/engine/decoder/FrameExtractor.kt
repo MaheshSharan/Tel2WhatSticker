@@ -70,7 +70,7 @@ object FrameExtractor {
                 // Transparent slate
                 canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
 
-                val progress = (i) / frameCount.toFloat()
+                val progress = i.toFloat() / (frameCount - 1).coerceAtLeast(1)
                 lottieDrawable.progress = progress
                 lottieDrawable.draw(canvas)
 
@@ -86,6 +86,11 @@ object FrameExtractor {
             
             return frames
             
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            for (frame in frames) {
+                if (!frame.bitmap.isRecycled) frame.bitmap.recycle()
+            }
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "FrameExtractor: Exception extracting frames from Lottie - ${e.message}", e)
             

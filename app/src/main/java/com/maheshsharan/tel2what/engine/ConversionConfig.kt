@@ -9,5 +9,9 @@ data class ConversionConfig(
     val trayDimension: Int = 96,
     val maxDurationMs: Long = 10_000L,                // 10 Seconds
     val minFrameDurationMs: Long = 8L,                // ~125 FPS Max
-    val targetFps: Int = 10                           // Reduced to 10 FPS for maximum speed
+    val targetFps: Int = 12,                          // Smooth 12 FPS default with adaptive fallback
+    val maxAnimatedQuality: Int = 80,
+    val minAnimatedQuality: Int = 25,
+    val minPackStickers: Int = 3,
+    val maxPackStickers: Int = 30
 )

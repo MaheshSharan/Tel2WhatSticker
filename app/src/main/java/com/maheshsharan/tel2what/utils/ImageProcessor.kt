@@ -9,59 +9,66 @@ import java.io.FileOutputStream
 object ImageProcessor {
 
     private const val MAX_TRAY_SIZE_BYTES = 50 * 1024 // 50 KB limit for Tray Icons
-    private const val TRAY_DIMENSION = 96f
+    private const val TRAY_DIMENSION = 96
 
     /**
-     * Generates a 96x96 tray icon exactly as required by WhatsApp (<50kb).
+     * Generates a 96x96 aspect-ratio-preserved tray icon as required by WhatsApp (<50KB).
      */
     fun processTrayIcon(inputFile: File, outputFile: File): Boolean {
-        try {
-            val originalBitmap = BitmapFactory.decodeFile(inputFile.absolutePath) ?: return false
+        var originalBitmap: Bitmap? = null
+        var normalizedBitmap: Bitmap? = null
+        return try {
+            originalBitmap = BitmapFactory.decodeFile(inputFile.absolutePath) ?: return false
+            normalizedBitmap = com.maheshsharan.tel2what.engine.frame.FrameNormalizer.normalizeToSubCanvas(
+                originalBitmap,
+                TRAY_DIMENSION,
+                TRAY_DIMENSION,
+                recycleOriginal = false
+            )
 
-            val resizedBitmap = Bitmap.createScaledBitmap(originalBitmap, TRAY_DIMENSION.toInt(), TRAY_DIMENSION.toInt(), true)
-
-            var quality = 100
-            var success = false
-
-            while (quality > 10) {
-                val out = FileOutputStream(outputFile)
-                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
-                } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
-                }
-                resizedBitmap.compress(format, quality, out)
-                out.flush()
-                out.close()
-
-                if (outputFile.length() <= MAX_TRAY_SIZE_BYTES) {
-                    success = true
-                    break
-                }
-                quality -= 10
-            }
-
-            originalBitmap.recycle()
-            if (resizedBitmap != originalBitmap) {
-                resizedBitmap.recycle()
-            }
-
-            if (success) {
-                val finalOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(outputFile.absolutePath, finalOptions)
-                android.util.Log.i(
-                    "Tel2What", 
-                    "ImageProcessor:processTrayIcon SUCCESS size=${outputFile.length() / 1024}KB dimen=${finalOptions.outWidth}x${finalOptions.outHeight} file=${outputFile.name}"
-                )
+            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
             } else {
-                android.util.Log.e("Tel2What", "ImageProcessor:processTrayIcon FAILED file=${outputFile.name}")
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
             }
 
-            return success
+            var low = 10
+            var high = 100
+            var bestBytes: ByteArray? = null
+            val baos = java.io.ByteArrayOutputStream()
+
+            while (low <= high) {
+                val mid = (low + high) / 2
+                baos.reset()
+                normalizedBitmap.compress(format, mid, baos)
+                val bytes = baos.toByteArray()
+                if (bytes.size <= MAX_TRAY_SIZE_BYTES) {
+                    bestBytes = bytes
+                    low = mid + 1
+                } else {
+                    high = mid - 1
+                }
+            }
+
+            if (bestBytes != null) {
+                outputFile.parentFile?.mkdirs()
+                FileOutputStream(outputFile).use { out ->
+                    out.write(bestBytes)
+                    out.flush()
+                }
+                true
+            } else {
+                false
+            }
         } catch (e: Exception) {
-            e.printStackTrace()
-            return false
+            android.util.Log.e("Tel2What", "ImageProcessor:processTrayIcon FAILED", e)
+            false
+        } finally {
+            if (normalizedBitmap != null && !normalizedBitmap.isRecycled) normalizedBitmap.recycle()
+            if (originalBitmap != null && originalBitmap !== normalizedBitmap && !originalBitmap.isRecycled) {
+                originalBitmap.recycle()
+            }
         }
     }
 }

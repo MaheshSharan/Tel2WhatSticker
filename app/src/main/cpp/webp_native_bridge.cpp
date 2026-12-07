@@ -33,7 +33,10 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
     }
     
     // WhatsApp requires animated stickers to loop infinitely
-    enc_options.anim_params.loop_count = 0;
+    enc_options.anim_params.loop_count = 0
+    // Allow mixed lossy/lossless & size minimization for sharper edges at smaller file sizes
+    enc_options.allow_mixed = 1
+    enc_options.minimize_size = 1;
 
     WebPAnimEncoder* enc = WebPAnimEncoderNew(width, height, &enc_options);
     if (enc == nullptr) {
@@ -51,34 +54,51 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
     }
     
     config.quality = quality;
-    // Lossy encoding (to respect the massive 500KB cap)
+    // Lossy encoding (to respect the 500KB cap; allow_mixed handles lossless regions)
     config.lossless = 0;
-    // Balance encoding speed vs compression (method 0=fastest, 6=slowest)
-    // Using method=1 for very fast encoding with acceptable quality
-    config.method = 1; 
+    // Method 3 gives noticeably better compression per byte than 1 while staying fast on ARM64
+    config.method = 3;
 
     // Time accumulators for timestamp passing to Muxer
     int timestamp_ms = 0;
 
     for (int i = 0; i < frame_count; ++i) {
         jobject bitmap = env->GetObjectArrayElement(bitmaps, i);
-        
-        AndroidBitmapInfo info;
-        void* pixels;
-        
-        if (AndroidBitmap_getInfo(env, bitmap, &info) < 0) {
-            LOGE("Failed to get bitmap info for frame %d", i);
-            continue;
+        if (bitmap == nullptr) {
+            LOGE("Null bitmap at frame %d", i);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
 
-        if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) {
-            LOGE("Unsupported bitmap format. Require RGBA_8888.");
-            continue;
+        AndroidBitmapInfo info;
+        void* pixels;
+
+        if (AndroidBitmap_getInfo(env, bitmap, &info) < 0) {
+            LOGE("Failed to get bitmap info for frame %d", i);
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
+        }
+
+        if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+            static_cast<int>(info.width) != width ||
+            static_cast<int>(info.height) != height) {
+            LOGE("Invalid bitmap format/dimensions at frame %d: %ux%u (expected %dx%d RGBA_8888)",
+                 i, info.width, info.height, width, height);
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
 
         if (AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
             LOGE("Failed to lock pixels for frame %d", i);
-            continue;
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
 
         // Import straight from Android Pixel memory
@@ -86,9 +106,12 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
         if (!WebPPictureInit(&pic)) {
             LOGE("Failed to initialize WebPPicture");
             AndroidBitmap_unlockPixels(env, bitmap);
-            continue;
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
-        
+
         pic.width = width;
         pic.height = height;
         pic.use_argb = 1;
@@ -97,7 +120,10 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
             LOGE("Failed to import RGBA for frame %d", i);
             WebPPictureFree(&pic);
             AndroidBitmap_unlockPixels(env, bitmap);
-            continue;
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
 
         AndroidBitmap_unlockPixels(env, bitmap);
@@ -105,11 +131,16 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
         // Add frame to Animated Muxer
         if (!WebPAnimEncoderAdd(enc, &pic, timestamp_ms, &config)) {
             LOGE("Failed to add frame %d to encoder. Error Code: %d", i, pic.error_code);
+            WebPPictureFree(&pic);
+            env->DeleteLocalRef(bitmap);
+            WebPAnimEncoderDelete(enc);
+            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+            return nullptr;
         }
 
         WebPPictureFree(&pic);
         env->DeleteLocalRef(bitmap);
-        
+
         // Advance timestamp
         timestamp_ms += durations[i];
     }

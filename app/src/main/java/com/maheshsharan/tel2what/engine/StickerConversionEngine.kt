@@ -8,6 +8,7 @@ import com.maheshsharan.tel2what.engine.encoder.AnimatedWebpEncoder
 import com.maheshsharan.tel2what.engine.frame.FrameData
 import com.maheshsharan.tel2what.engine.frame.FrameNormalizer
 import com.maheshsharan.tel2what.engine.frame.FrameTimingAdjuster
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -105,43 +106,48 @@ class StickerConversionEngine(private val context: Context) {
     }
 
     private suspend fun processStaticAsAnimated(inputFile: File, outputFile: File): StickerConversionResult = withContext(Dispatchers.IO) {
+        var bitmap: android.graphics.Bitmap? = null
+        var normalized: android.graphics.Bitmap? = null
         try {
-            Log.i("Tel2What:Engine", "StaticAsAnimated: Decoding bitmap from ${inputFile.name}")
-            val bitmap = android.graphics.BitmapFactory.decodeFile(inputFile.absolutePath)
-            if (bitmap == null) {
-                Log.e("Tel2What:Engine", "StaticAsAnimated: Failed to decode bitmap")
-                return@withContext StickerConversionResult.Failed("Could not decode static file for animation wrapping.")
-            }
-            
-            Log.i("Tel2What:Engine", "StaticAsAnimated: Bitmap decoded ${bitmap.width}x${bitmap.height}")
-            
-            // Normalize to 512x512
-            val normalized = FrameNormalizer.normalizeToSubCanvas(bitmap, config.targetWidth, config.targetHeight)
-            bitmap.recycle()
-            Log.i("Tel2What:Engine", "StaticAsAnimated: Normalized to ${normalized.width}x${normalized.height}")
+            bitmap = android.graphics.BitmapFactory.decodeFile(inputFile.absolutePath)
+                ?: return@withContext StickerConversionResult.Failed("Could not decode static file for animation wrapping.")
 
-            val frames = listOf(FrameData(normalized, 1000)) // 1 frame, 1000ms duration
-            Log.i("Tel2What:Engine", "StaticAsAnimated: Encoding 1 frame to animated WebP")
-            
+            normalized = FrameNormalizer.normalizeToSubCanvas(
+                bitmap,
+                config.targetWidth,
+                config.targetHeight,
+                recycleOriginal = true
+            )
+            if (normalized !== bitmap && !bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+
+            // WhatsApp requires > 1 frame for animated stickers; emit 2 frames of 500ms each.
+            val frames = listOf(
+                FrameData(normalized, 500),
+                FrameData(normalized, 500)
+            )
+
             val result = AnimatedWebpEncoder().encode(
                 frames.map { it.bitmap }.toTypedArray(),
                 frames.map { it.durationMs }.toIntArray(),
                 outputFile,
-                90
+                config.maxAnimatedQuality
             )
 
-            normalized.recycle()
-
             if (result) {
-                Log.i("Tel2What:Engine", "StaticAsAnimated: Encoding successful, validating output")
                 WhatsAppStickerValidator.validateOutput(outputFile, true, config)
             } else {
-                Log.e("Tel2What:Engine", "StaticAsAnimated: JNI encoding failed")
                 StickerConversionResult.Failed("JNI failed to wrap static image as animation.")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("Tel2What:Engine", "StaticAsAnimated: Exception occurred", e)
             StickerConversionResult.Failed("Failed to wrap static as animated", e)
+        } finally {
+            if (normalized != null && !normalized.isRecycled) normalized.recycle()
+            if (bitmap != null && bitmap !== normalized && !bitmap.isRecycled) bitmap.recycle()
         }
     }
 
@@ -173,119 +179,99 @@ class StickerConversionEngine(private val context: Context) {
                 
                 Log.i("Tel2What:Engine", "ProcessAnimated: TGS extracted ${frames.size} frames")
             } else {
-                Log.i("Tel2What:Engine", "ProcessAnimated: Decoding WEBM file")
-                val rawFrames = com.maheshsharan.tel2what.engine.decoder.WebmDecoderSimple.decode(inputFile, config.targetFps, config.maxDurationMs)
-                Log.i("Tel2What:Engine", "ProcessAnimated: WEBM decoder returned ${rawFrames.size} raw frames")
-                
+                val rawFrames = com.maheshsharan.tel2what.engine.decoder.WebmDecoderSimple.decode(
+                    inputFile,
+                    config.targetFps,
+                    config.maxDurationMs
+                )
                 if (rawFrames.isEmpty()) {
-                    Log.e("Tel2What:Engine", "ProcessAnimated: WEBM yielded 0 frames")
                     return@withContext StickerConversionResult.Failed("WebM yielded 0 frames.")
                 }
-                
-                Log.i("Tel2What:Engine", "ProcessAnimated: Normalizing WEBM frames to 512x512")
-                // Normalizing arbitrary WebM outputs to WhatsApp 512x512 bounded padded surfaces
-                frames = rawFrames.map { frame ->
-                    FrameData(
-                        bitmap = FrameNormalizer.normalizeToSubCanvas(frame.bitmap, config.targetWidth, config.targetHeight),
-                        durationMs = frame.durationMs
-                    )
+
+                val normalizedList = mutableListOf<FrameData>()
+                try {
+                    for (frame in rawFrames) {
+                        val norm = FrameNormalizer.normalizeToSubCanvas(
+                            frame.bitmap,
+                            config.targetWidth,
+                            config.targetHeight,
+                            recycleOriginal = true
+                        )
+                        normalizedList.add(FrameData(bitmap = norm, durationMs = frame.durationMs))
+                    }
+                    frames = normalizedList
+                } catch (t: Throwable) {
+                    normalizedList.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+                    rawFrames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+                    throw t
                 }
-                Log.i("Tel2What:Engine", "ProcessAnimated: WEBM normalized ${frames.size} frames")
             }
 
             if (frames.isEmpty()) {
-                Log.e("Tel2What:Engine", "ProcessAnimated: No frames extracted!")
                 return@withContext StickerConversionResult.Failed("Failed to extract structural frames natively.")
             }
 
-            Log.i("Tel2What:Engine", "ProcessAnimated: Total frames extracted: ${frames.size}")
-            Log.i("Tel2What:Engine", "ProcessAnimated: Total duration: ${frames.sumOf { it.durationMs }}ms")
-
-            // STEP 2: The Multi-Dimensional Compression Loop
+            // STEP 2: Adaptive Quality + FPS Compression Loop (High quality first, fit <= 500KB)
             val encoder = AnimatedWebpEncoder()
-            var currentFps = config.targetFps
+            val fpsSteps = listOf(config.targetFps, 10, 8, 5).filter { it <= config.targetFps }.distinct()
+            val qualitySteps = listOf(config.maxAnimatedQuality, 65, 50, 35, config.minAnimatedQuality)
+                .filter { it in config.minAnimatedQuality..config.maxAnimatedQuality }
+                .distinct()
+
             var success = false
+            var usedFps = config.targetFps
+            var usedQuality = config.maxAnimatedQuality
+            var finalFrameCount = frames.size
 
-            Log.i("Tel2What:Engine", "ProcessAnimated: Starting compression loop")
-            
-            pipeline@ while (currentFps >= 5 && !success) { // Floor at 5 FPS before failing out entirely
-                var currentQuality = 25 // Start at 25 for maximum speed, lower quality acceptable
+            pipeline@ for (fps in fpsSteps) {
+                val decimatedFrames = FrameTimingAdjuster.decimateFps(frames, config.targetFps, fps)
+                if (decimatedFrames.size < 2) continue
 
-                Log.i("Tel2What:Engine", "ProcessAnimated: Trying FPS=$currentFps")
-                
-                // Floor Timing/FPS adjustments across surviving frames natively without re-rendering Lottie
-                val decimatedFrames = FrameTimingAdjuster.decimateFps(frames, config.targetFps, currentFps)
-                
-                // Prepare JNI array shims
                 val bitmaps = decimatedFrames.map { it.bitmap }.toTypedArray()
                 val durations = decimatedFrames.map { it.durationMs }.toIntArray()
 
-                Log.i("Tel2What:Metrics", "Native Run -> Extracted ${bitmaps.size} frames @ ${currentFps}fps | Total Duration sum: ${durations.sum()}ms")
-
-                while (currentQuality >= 25) { // Do not drop below 25% lossy for acceptable quality.
-                    Log.i("Tel2What:Engine", "ProcessAnimated: Encoding with quality=$currentQuality")
-                    val encodedOk = encoder.encode(bitmaps, durations, outputFile, currentQuality)
-                    
+                for (q in qualitySteps) {
+                    val encodedOk = encoder.encode(bitmaps, durations, outputFile, q)
                     if (encodedOk) {
                         val size = outputFile.length()
-                        Log.i("Tel2What:Engine", "Native Mux Complete. Size=${size/1024}KB, Q=$currentQuality, FPS=$currentFps")
                         if (size in 1..config.maxAnimatedSizeBytes) {
-                            Log.i("Tel2What:Engine", "ProcessAnimated: SUCCESS! File size within limits")
                             success = true
+                            usedFps = fps
+                            usedQuality = q
+                            finalFrameCount = decimatedFrames.size
                             break@pipeline
-                        } else {
-                            Log.w("Tel2What:Engine", "ProcessAnimated: File too large (${size/1024}KB > ${config.maxAnimatedSizeBytes/1024}KB), reducing quality")
                         }
-                    } else {
-                        Log.e("Tel2What:Engine", "Native Libwebp Enc failed at Q=$currentQuality")
                     }
-                    
-                    // Decimate WebP -q parameter natively
-                    currentQuality -= 10
-                }
-
-                // If quality is completely depleted and it's still >500KB, drop structural FPS (timing)
-                if (!success) {
-                    Log.w("Tel2What:Engine", "ProcessAnimated: Quality exhausted, reducing FPS from $currentFps to ${currentFps - 5}")
-                    currentFps -= 5
                 }
             }
             val endTimeMs = System.currentTimeMillis()
 
-            // Cleanup heavy memory allocation immediately once JNI execution breaks
-            for (f in frames) {
-                if (!f.bitmap.isRecycled) f.bitmap.recycle()
-            }
-
             if (!success) {
-                Log.e("Tel2What:Engine", "ProcessAnimated: FAILED - Could not compress under 500KB")
                 return@withContext StickerConversionResult.Failed("Could not compress animation under 500KB constraint via JNI loop.")
             }
-            
-            Log.i("Tel2What:Engine", "ProcessAnimated: Compression successful, validating output")
 
-            // TELEMETRY OUTPUT:
             Log.i("Tel2What:Metrics", """
                 |AnimatedMetrics:
                 |- initialFrameCount: ${frames.size}
-                |- finalFrameCount: ${(outputFile.length() > 0)} // Inferred
+                |- finalFrameCount: $finalFrameCount
                 |- initialDuration: ${frames.sumOf { it.durationMs }}ms
-                |- finalDuration: ${frames.sumOf { it.durationMs }}ms // Decimation preserves global time
-                |- finalQualityUsed: $currentFps
-                |- finalFpsUsed: $currentFps
+                |- finalQualityUsed: $usedQuality
+                |- finalFpsUsed: $usedFps
                 |- finalFileSize: ${outputFile.length() / 1024} KB
                 |- encodeTimeMs: ${endTimeMs - startTimeMs} ms
             """.trimMargin())
 
-            // Route through standardized WhatsApp constraint boundaries
             return@withContext WhatsAppStickerValidator.validateOutput(outputFile, true, config)
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("Tel2What:Engine", "ProcessAnimated: Catastrophic pipeline failure - ${e.message}", e)
+            Log.e("Tel2What:Engine", "ProcessAnimated: Pipeline failure - ${e.message}", e)
+            return@withContext StickerConversionResult.Failed("Pipeline failure: ${e.message}", e)
+        } finally {
             for (f in frames) {
                 if (!f.bitmap.isRecycled) f.bitmap.recycle()
             }
-            return@withContext StickerConversionResult.Failed("Catastrophic pipeline failure: ${e.message}", e)
         }
     }
 }

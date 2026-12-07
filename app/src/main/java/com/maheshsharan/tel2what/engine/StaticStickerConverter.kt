@@ -47,32 +47,40 @@ class StaticStickerConverter : StickerConverter {
             val top = (config.targetHeight - scaledHeight) / 2f
             canvas.drawBitmap(scaledBitmap, left, top, null)
 
-            // Iterative lossy compression loop for WebP to guarantee size compliance
-            var quality = 100
-            var success = false
-
-            while (quality > 10) {
-                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Bitmap.CompressFormat.WEBP_LOSSY
-                } else {
-                    @Suppress("DEPRECATION")
-                    Bitmap.CompressFormat.WEBP
-                }
-
-                FileOutputStream(outputFile).use { out ->
-                    canvasBitmap.compress(format, quality, out)
-                    out.flush()
-                }
-
-                if (outputFile.length() <= config.maxStaticSizeBytes) {
-                    success = true
-                    break
-                }
-                quality -= 10
+            // Binary search for highest WebP quality in [10..100] that fits under maxStaticSizeBytes
+            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
             }
 
-            if (!success) {
+            var low = 10
+            var high = 100
+            var bestBytes: ByteArray? = null
+            val baos = java.io.ByteArrayOutputStream()
+
+            while (low <= high) {
+                val mid = (low + high) / 2
+                baos.reset()
+                canvasBitmap.compress(format, mid, baos)
+                val bytes = baos.toByteArray()
+                if (bytes.size <= config.maxStaticSizeBytes) {
+                    bestBytes = bytes
+                    low = mid + 1
+                } else {
+                    high = mid - 1
+                }
+            }
+
+            if (bestBytes == null) {
                 return@withContext StickerConversionResult.Failed("Could not compress static file to under ${config.maxStaticSizeBytes / 1024}KB.")
+            }
+
+            outputFile.parentFile?.mkdirs()
+            FileOutputStream(outputFile).use { out ->
+                out.write(bestBytes)
+                out.flush()
             }
 
             // Route through final validator

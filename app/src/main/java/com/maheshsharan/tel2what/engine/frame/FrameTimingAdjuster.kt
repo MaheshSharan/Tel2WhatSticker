@@ -65,6 +65,13 @@ object FrameTimingAdjuster {
             // by the top level Engine orchestrator at the very end of the JNI encoder loop.
         }
 
+        if (accumulatedDurationMs > 0 && result.isNotEmpty() && globalDurationMs < 10000) {
+            val lastIdx = result.lastIndex
+            val last = result[lastIdx]
+            val extra = minOf(accumulatedDurationMs, 10000 - globalDurationMs)
+            result[lastIdx] = last.copy(durationMs = last.durationMs + extra)
+        }
+
         Log.i(TAG, "Decimated frames from ${originalFrames.size} (@${currentFps}fps) down to ${result.size} (@${targetFps}fps)")
         return result
     }

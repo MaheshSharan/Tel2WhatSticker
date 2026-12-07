@@ -85,7 +85,11 @@ object WebmDecoderSimple {
             
             Log.i(TAG, "WebmDecoder: Using codec MIME: $codecMime for decoder")
             
-            val durationUs = format.getLong(MediaFormat.KEY_DURATION)
+            val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                format.getLong(MediaFormat.KEY_DURATION)
+            } else {
+                maxDurationMs * 1000L
+            }
             val finalDurationUs = min(durationUs, maxDurationMs * 1000L)
             
             val frameDelayMs = 1000 / targetFps
@@ -163,26 +167,36 @@ object WebmDecoderSimple {
                     val doCapture = info.presentationTimeUs >= nextTargetTimeUs && info.presentationTimeUs <= finalDurationUs
                     
                     if (doCapture && info.size > 0) {
-                        Log.v(TAG, "Capturing frame at ${info.presentationTimeUs}us")
-                        
-                        // Get the decoded frame from ByteBuffer
-                        val outputBuffer = mediaCodec.getOutputBuffer(outIndex)
-                        if (outputBuffer != null) {
-                            // Convert YUV to RGB bitmap
-                            val bitmap = yuvToRgbBitmap(outputBuffer, width, height, info)
-                            if (bitmap != null) {
-                                val duration = if (frames.isEmpty()) {
-                                    frameDelayMs
-                                } else {
-                                    ((info.presentationTimeUs - lastPresentationTimeUs) / 1000).toInt().coerceAtLeast(8)
-                                }
-                                
-                                frames.add(FrameData(bitmap, duration))
-                                lastPresentationTimeUs = info.presentationTimeUs
+                        val image = try { mediaCodec.getOutputImage(outIndex) } catch (_: Exception) { null }
+                        val bitmap = if (image != null) {
+                            try {
+                                yuvImageToArgbBitmap(image)
+                            } finally {
+                                image.close()
                             }
+                        } else {
+                            val outputBuffer = mediaCodec.getOutputBuffer(outIndex)
+                            if (outputBuffer != null) {
+                                val outFormat = mediaCodec.outputFormat
+                                val stride = if (outFormat.containsKey(MediaFormat.KEY_STRIDE)) outFormat.getInteger(MediaFormat.KEY_STRIDE) else width
+                                val sliceHeight = if (outFormat.containsKey(MediaFormat.KEY_SLICE_HEIGHT)) outFormat.getInteger(MediaFormat.KEY_SLICE_HEIGHT) else height
+                                yuvBufferToArgbBitmap(outputBuffer, width, height, stride, sliceHeight, info)
+                            } else null
                         }
-                        
-                        nextTargetTimeUs += frameDelayUs
+
+                        if (bitmap != null) {
+                            val duration = if (frames.isEmpty()) {
+                                frameDelayMs
+                            } else {
+                                ((info.presentationTimeUs - lastPresentationTimeUs) / 1000).toInt().coerceAtLeast(8)
+                            }
+                            frames.add(FrameData(bitmap, duration))
+                            lastPresentationTimeUs = info.presentationTimeUs
+                        }
+
+                        while (nextTargetTimeUs <= info.presentationTimeUs) {
+                            nextTargetTimeUs += frameDelayUs
+                        }
                     }
                     
                     mediaCodec.releaseOutputBuffer(outIndex, false)
@@ -191,6 +205,10 @@ object WebmDecoderSimple {
 
             Log.i(TAG, "WebmDecoder: SUCCESS - Generated ${frames.size} frames")
             Log.i(TAG, "WebmDecoder: Total duration: ${frames.sumOf { it.durationMs }}ms")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            frames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
+            frames.clear()
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "WebmDecoder: CATASTROPHIC FAILURE - ${e.message}", e)
             frames.forEach { it.bitmap.recycle() }
@@ -213,54 +231,94 @@ object WebmDecoderSimple {
         return -1
     }
 
-    private fun yuvToRgbBitmap(buffer: ByteBuffer, width: Int, height: Int, info: MediaCodec.BufferInfo): Bitmap? {
-        try {
-            val ySize = width * height
-            val uvSize = ySize / 4
-            
-            if (info.size < ySize + uvSize * 2) {
-                Log.e(TAG, "Buffer too small: ${info.size} < ${ySize + uvSize * 2}")
+    private fun yuvImageToArgbBitmap(image: android.media.Image): Bitmap? {
+        return try {
+            val width = image.width
+            val height = image.height
+            val planes = image.planes
+            val yPlane = planes[0]
+            val uPlane = planes[1]
+            val vPlane = planes[2]
+
+            val yBuffer = yPlane.buffer
+            val uBuffer = uPlane.buffer
+            val vBuffer = vPlane.buffer
+
+            val yRowStride = yPlane.rowStride
+            val yPixelStride = yPlane.pixelStride
+            val uvRowStride = uPlane.rowStride
+            val uvPixelStride = uPlane.pixelStride
+
+            val argb = IntArray(width * height)
+            for (y in 0 until height) {
+                val yRowOffset = y * yRowStride
+                val uvRowOffset = (y shr 1) * uvRowStride
+                val outRowOffset = y * width
+                for (x in 0 until width) {
+                    val yVal = (yBuffer.get(yRowOffset + x * yPixelStride).toInt() and 0xFF) - 16
+                    val uvCol = (x shr 1) * uvPixelStride
+                    val uVal = (uBuffer.get(uvRowOffset + uvCol).toInt() and 0xFF) - 128
+                    val vVal = (vBuffer.get(uvRowOffset + uvCol).toInt() and 0xFF) - 128
+
+                    val y1192 = 1192 * yVal.coerceAtLeast(0)
+                    val r = ((y1192 + 1634 * vVal) shr 10).coerceIn(0, 255)
+                    val g = ((y1192 - 833 * vVal - 400 * uVal) shr 10).coerceIn(0, 255)
+                    val b = ((y1192 + 2066 * uVal) shr 10).coerceIn(0, 255)
+
+                    argb[outRowOffset + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                }
+            }
+            Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to convert Image YUV to ARGB: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun yuvBufferToArgbBitmap(
+        buffer: ByteBuffer,
+        width: Int,
+        height: Int,
+        stride: Int,
+        sliceHeight: Int,
+        info: MediaCodec.BufferInfo
+    ): Bitmap? {
+        return try {
+            val safeStride = stride.coerceAtLeast(width)
+            val safeSlice = sliceHeight.coerceAtLeast(height)
+            val yPlaneSize = safeStride * safeSlice
+            val uvStride = safeStride / 2
+            val uvSlice = safeSlice / 2
+            val uStart = info.offset + yPlaneSize
+            val vStart = uStart + uvStride * uvSlice
+
+            if (buffer.limit() < vStart + uvStride * uvSlice) {
                 return null
             }
-            
-            // Read YUV data from buffer
-            val yuvBytes = ByteArray(info.size)
-            buffer.position(info.offset)
-            buffer.get(yuvBytes, 0, info.size)
-            
-            // MediaCodec outputs YUV_420_888 which is I420 format
-            // Convert to NV21 for YuvImage (swap U and V planes and interleave)
-            val nv21 = ByteArray(ySize + uvSize * 2)
-            
-            // Copy Y plane
-            System.arraycopy(yuvBytes, 0, nv21, 0, ySize)
-            
-            // Interleave U and V planes (I420 -> NV21)
-            val uStart = ySize
-            val vStart = ySize + uvSize
-            var nv21Index = ySize
-            for (i in 0 until uvSize) {
-                nv21[nv21Index++] = yuvBytes[vStart + i] // V
-                nv21[nv21Index++] = yuvBytes[uStart + i] // U
+
+            val argb = IntArray(width * height)
+            for (y in 0 until height) {
+                val yRow = info.offset + y * safeStride
+                val uvRow = (y shr 1) * uvStride
+                val outRow = y * width
+                for (x in 0 until width) {
+                    val yVal = (buffer.get(yRow + x).toInt() and 0xFF) - 16
+                    val uvCol = x shr 1
+                    val uVal = (buffer.get(uStart + uvRow + uvCol).toInt() and 0xFF) - 128
+                    val vVal = (buffer.get(vStart + uvRow + uvCol).toInt() and 0xFF) - 128
+
+                    val y1192 = 1192 * yVal.coerceAtLeast(0)
+                    val r = ((y1192 + 1634 * vVal) shr 10).coerceIn(0, 255)
+                    val g = ((y1192 - 833 * vVal - 400 * uVal) shr 10).coerceIn(0, 255)
+                    val b = ((y1192 + 2066 * uVal) shr 10).coerceIn(0, 255)
+
+                    argb[outRow + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                }
             }
-            
-            // Use YuvImage for fast conversion
-            val yuvImage = android.graphics.YuvImage(
-                nv21,
-                android.graphics.ImageFormat.NV21,
-                width,
-                height,
-                null
-            )
-            
-            val out = java.io.ByteArrayOutputStream()
-            yuvImage.compressToJpeg(android.graphics.Rect(0, 0, width, height), 95, out)
-            val jpegBytes = out.toByteArray()
-            
-            return android.graphics.BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+            Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to convert YUV to RGB: ${e.message}", e)
-            return null
+            Log.e(TAG, "Failed to convert ByteBuffer YUV to ARGB: ${e.message}", e)
+            null
         }
     }
 }
