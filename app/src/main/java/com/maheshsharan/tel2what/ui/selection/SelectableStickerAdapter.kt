@@ -1,75 +1,78 @@
 package com.maheshsharan.tel2what.ui.selection
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.google.android.material.card.MaterialCardView
-import com.maheshsharan.tel2what.R
+import com.maheshsharan.tel2what.databinding.ItemSelectableStickerBinding
 import java.io.File
 
 class SelectableStickerAdapter(
     private val onStickerToggled: (Long) -> Unit
-) : RecyclerView.Adapter<SelectableStickerAdapter.StickerViewHolder>() {
+) : ListAdapter<SelectableSticker, SelectableStickerAdapter.StickerViewHolder>(DiffCallback) {
 
-    private var stickers = listOf<SelectableSticker>()
-    private var colorPrimary: Int = 0
-    private var colorTransparent: Int = 0
-
-    fun submitList(newList: List<SelectableSticker>) {
-        stickers = newList
-        notifyDataSetChanged()
-    }
+    private val colorPrimary = Color.parseColor("#128C7E")
+    private val colorTransparent = Color.TRANSPARENT
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StickerViewHolder {
-        if (colorPrimary == 0) {
-            colorPrimary = android.graphics.Color.parseColor("#128C7E") // WhatsApp green fallback
-            colorTransparent = android.graphics.Color.TRANSPARENT
-        }
-
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_selectable_sticker, parent, false)
-        return StickerViewHolder(view, onStickerToggled, colorPrimary, colorTransparent)
+        val binding = ItemSelectableStickerBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return StickerViewHolder(binding, onStickerToggled, colorPrimary, colorTransparent)
     }
 
     override fun onBindViewHolder(holder: StickerViewHolder, position: Int) {
-        holder.bind(stickers[position])
+        holder.bind(getItem(position))
     }
 
-    override fun getItemCount(): Int = stickers.size
+    override fun onViewRecycled(holder: StickerViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearImage()
+    }
 
     class StickerViewHolder(
-        itemView: View,
+        private val binding: ItemSelectableStickerBinding,
         private val onToggled: (Long) -> Unit,
         private val colorPrimary: Int,
         private val colorTransparent: Int
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        private val cardSticker: MaterialCardView = itemView.findViewById(R.id.cardSticker)
-        private val imgSticker: ImageView = itemView.findViewById(R.id.imgSticker)
-        private val imgSelected: ImageView = itemView.findViewById(R.id.imgSelected)
+    ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: SelectableSticker) {
-            Glide.with(itemView.context)
+            Glide.with(binding.root.context)
                 .load(File(item.entity.imageFile))
-                .into(imgSticker)
+                .into(binding.imgSticker)
 
-            imgSticker.contentDescription = item.entity.accessibilityText
+            binding.imgSticker.contentDescription = item.entity.accessibilityText
 
             if (item.isSelected) {
-                cardSticker.strokeColor = colorPrimary
-                imgSelected.visibility = View.VISIBLE
+                binding.cardSticker.strokeColor = colorPrimary
+                binding.imgSelected.visibility = View.VISIBLE
             } else {
-                cardSticker.strokeColor = colorTransparent
-                imgSelected.visibility = View.GONE
+                binding.cardSticker.strokeColor = colorTransparent
+                binding.imgSelected.visibility = View.GONE
             }
 
-            itemView.setOnClickListener {
+            binding.root.setOnClickListener {
                 onToggled(item.entity.id)
             }
         }
+
+        fun clearImage() {
+            Glide.with(binding.root.context).clear(binding.imgSticker)
+        }
+    }
+
+    private object DiffCallback : DiffUtil.ItemCallback<SelectableSticker>() {
+        override fun areItemsTheSame(oldItem: SelectableSticker, newItem: SelectableSticker): Boolean =
+            oldItem.entity.id == newItem.entity.id
+
+        override fun areContentsTheSame(oldItem: SelectableSticker, newItem: SelectableSticker): Boolean =
+            oldItem == newItem
     }
 }

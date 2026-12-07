@@ -1,68 +1,78 @@
 package com.maheshsharan.tel2what.ui.storage
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.maheshsharan.tel2what.R
+import com.maheshsharan.tel2what.databinding.ItemStoragePackBinding
+import com.maheshsharan.tel2what.ui.common.formatFileSize
 import java.io.File
 
 class StorageAdapter(
-    private val onClearCacheClick: (String, String) -> Unit, // packId, packName
-    private val onDeleteClick: (String, String) -> Unit // packId, packName
-) : RecyclerView.Adapter<StorageAdapter.StorageViewHolder>() {
-
-    private var items = listOf<PackStorageInfo>()
-
-    fun submitList(newList: List<PackStorageInfo>) {
-        items = newList
-        notifyDataSetChanged()
-    }
+    private val onClearCacheClick: (String, String) -> Unit,
+    private val onDeleteClick: (String, String) -> Unit
+) : ListAdapter<PackStorageInfo, StorageAdapter.StorageViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StorageViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_storage_pack, parent, false)
-        return StorageViewHolder(view, onClearCacheClick, onDeleteClick)
+        val binding = ItemStoragePackBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return StorageViewHolder(binding, onClearCacheClick, onDeleteClick)
     }
 
     override fun onBindViewHolder(holder: StorageViewHolder, position: Int) {
-        holder.bind(items[position])
+        holder.bind(getItem(position))
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun onViewRecycled(holder: StorageViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearImage()
+    }
 
     class StorageViewHolder(
-        itemView: View,
+        private val binding: ItemStoragePackBinding,
         private val onClearCache: (String, String) -> Unit,
         private val onDelete: (String, String) -> Unit
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        private val imgTrayPreview: ImageView = itemView.findViewById(R.id.imgTrayPreview)
-        private val txtPackName: TextView = itemView.findViewById(R.id.txtPackName)
-        private val txtPackDetails: TextView = itemView.findViewById(R.id.txtPackDetails)
-        private val btnClearPackCache: ImageView = itemView.findViewById(R.id.btnClearPackCache)
-        private val btnDeletePack: ImageView = itemView.findViewById(R.id.btnDeletePack)
+    ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(info: PackStorageInfo) {
             val pack = info.pack
-            
-            Glide.with(itemView.context)
-                .load(File(pack.trayImageFile))
-                .into(imgTrayPreview)
+            if (pack.trayImageFile.isNotEmpty()) {
+                Glide.with(binding.root.context)
+                    .load(File(pack.trayImageFile))
+                    .error(android.R.drawable.ic_menu_gallery)
+                    .into(binding.imgTrayPreview)
+            } else {
+                clearImage()
+                binding.imgTrayPreview.setImageResource(android.R.drawable.ic_menu_gallery)
+            }
 
-            txtPackName.text = pack.name
-            txtPackDetails.text = "${info.totalStickers} Stickers • ${formatFileSize(info.sizeBytes)}"
+            binding.txtPackName.text = pack.name
+            binding.txtPackDetails.text = "${info.totalStickers} Stickers • ${formatFileSize(info.sizeBytes)}"
 
-            btnClearPackCache.setOnClickListener {
+            binding.btnClearPackCache.setOnClickListener {
                 onClearCache(pack.identifier, pack.name)
             }
 
-            btnDeletePack.setOnClickListener {
+            binding.btnDeletePack.setOnClickListener {
                 onDelete(pack.identifier, pack.name)
             }
         }
+
+        fun clearImage() {
+            Glide.with(binding.root.context).clear(binding.imgTrayPreview)
+        }
+    }
+
+    private object DiffCallback : DiffUtil.ItemCallback<PackStorageInfo>() {
+        override fun areItemsTheSame(oldItem: PackStorageInfo, newItem: PackStorageInfo): Boolean =
+            oldItem.pack.identifier == newItem.pack.identifier
+
+        override fun areContentsTheSame(oldItem: PackStorageInfo, newItem: PackStorageInfo): Boolean =
+            oldItem == newItem
     }
 }

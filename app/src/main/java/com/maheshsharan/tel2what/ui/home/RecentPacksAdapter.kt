@@ -1,64 +1,76 @@
 package com.maheshsharan.tel2what.ui.home
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
+import com.maheshsharan.tel2what.databinding.ItemRecentPackBinding
+import com.maheshsharan.tel2what.ui.common.formatFileSize
+import java.io.File
 
-class RecentPacksAdapter(private val onPackClicked: (StickerPackEntity) -> Unit) :
-    RecyclerView.Adapter<RecentPacksAdapter.PackViewHolder>() {
-
-    private var packs = listOf<StickerPackEntity>()
-
-    fun submitList(newPacks: List<StickerPackEntity>) {
-        packs = newPacks
-        notifyDataSetChanged()
-    }
+class RecentPacksAdapter(
+    private val onPackClicked: (StickerPackEntity) -> Unit
+) : ListAdapter<StickerPackEntity, RecentPacksAdapter.PackViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PackViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_recent_pack, parent, false)
-        return PackViewHolder(view, onPackClicked)
+        val binding = ItemRecentPackBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return PackViewHolder(binding, onPackClicked)
     }
 
     override fun onBindViewHolder(holder: PackViewHolder, position: Int) {
-        holder.bind(packs[position])
+        holder.bind(getItem(position))
     }
 
-    override fun getItemCount(): Int = packs.size
+    override fun onViewRecycled(holder: PackViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearImage()
+    }
 
     class PackViewHolder(
-        itemView: View,
-        val onPackClicked: (StickerPackEntity) -> Unit
-    ) : RecyclerView.ViewHolder(itemView) {
-
-        private val imgTrayIcon: ImageView = itemView.findViewById(R.id.imgTrayIcon)
-        private val txtPackName: TextView = itemView.findViewById(R.id.txtPackName)
-        private val txtStickerCount: TextView = itemView.findViewById(R.id.txtStickerCount)
+        private val binding: ItemRecentPackBinding,
+        private val onPackClicked: (StickerPackEntity) -> Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(pack: StickerPackEntity) {
-            txtPackName.text = pack.name
-            // We'll calculate sticker count accurately later, for now just show generic text if not tracked
-            txtStickerCount.text = "Saved Pack"
-
-            // Ensure tray_image is properly loaded if it exists
-            if (pack.trayImageFile.isNotEmpty()) {
-                Glide.with(itemView.context)
-                    .load(pack.trayImageFile) // Path saved locally
-                    .error(android.R.drawable.ic_menu_gallery)
-                    .into(imgTrayIcon)
+            binding.txtPackName.text = pack.name
+            val typeLabel = if (pack.animatedStickerPack) "Animated" else "Static"
+            binding.txtStickerCount.text = if (pack.sizeBytes > 0L) {
+                "$typeLabel • ${formatFileSize(pack.sizeBytes)}"
             } else {
-                imgTrayIcon.setImageResource(android.R.drawable.ic_menu_gallery)
+                "$typeLabel Pack"
             }
 
-            imgTrayIcon.contentDescription = "${pack.name} sticker pack icon"
+            if (pack.trayImageFile.isNotEmpty()) {
+                Glide.with(binding.root.context)
+                    .load(File(pack.trayImageFile))
+                    .error(android.R.drawable.ic_menu_gallery)
+                    .into(binding.imgTrayIcon)
+            } else {
+                Glide.with(binding.root.context).clear(binding.imgTrayIcon)
+                binding.imgTrayIcon.setImageResource(android.R.drawable.ic_menu_gallery)
+            }
 
-            itemView.setOnClickListener { onPackClicked(pack) }
+            binding.imgTrayIcon.contentDescription = "${pack.name} sticker pack icon"
+            binding.root.setOnClickListener { onPackClicked(pack) }
         }
+
+        fun clearImage() {
+            Glide.with(binding.root.context).clear(binding.imgTrayIcon)
+        }
+    }
+
+    private object DiffCallback : DiffUtil.ItemCallback<StickerPackEntity>() {
+        override fun areItemsTheSame(oldItem: StickerPackEntity, newItem: StickerPackEntity): Boolean =
+            oldItem.identifier == newItem.identifier
+
+        override fun areContentsTheSame(oldItem: StickerPackEntity, newItem: StickerPackEntity): Boolean =
+            oldItem == newItem
     }
 }

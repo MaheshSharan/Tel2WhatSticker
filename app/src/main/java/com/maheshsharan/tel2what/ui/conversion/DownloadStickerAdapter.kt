@@ -3,87 +3,104 @@ package com.maheshsharan.tel2what.ui.conversion
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
+import com.maheshsharan.tel2what.databinding.ItemDownloadStickerBinding
 import java.io.File
 
-class DownloadStickerAdapter : RecyclerView.Adapter<DownloadStickerAdapter.StickerViewHolder>() {
-
-    private var stickers = listOf<StickerEntity>()
-
-    fun submitList(newList: List<StickerEntity>) {
-        stickers = newList
-        notifyDataSetChanged()
-    }
+class DownloadStickerAdapter :
+    ListAdapter<StickerEntity, DownloadStickerAdapter.StickerViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StickerViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_download_sticker, parent, false)
-        return StickerViewHolder(view)
+        val binding = ItemDownloadStickerBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return StickerViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: StickerViewHolder, position: Int) {
-        holder.bind(stickers[position])
+        holder.bind(getItem(position))
     }
 
-    override fun getItemCount(): Int = stickers.size
+    override fun onViewRecycled(holder: StickerViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearImage()
+    }
 
-    class StickerViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-
-        private val imgSticker: ImageView = itemView.findViewById(R.id.imgSticker)
-        private val layoutStatus: LinearLayout = itemView.findViewById(R.id.layoutStatus)
-        private val txtStatus: TextView = itemView.findViewById(R.id.txtStatus)
-        private val progressSticker: ProgressBar = itemView.findViewById(R.id.progressSticker)
+    class StickerViewHolder(
+        private val binding: ItemDownloadStickerBinding
+    ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(sticker: StickerEntity) {
+            val context = binding.root.context
             when (sticker.status) {
                 "DOWNLOADING" -> {
-                    layoutStatus.visibility = View.VISIBLE
-                    progressSticker.visibility = View.VISIBLE
-                    txtStatus.text = "Downloading"
-                    txtStatus.setTextColor(itemView.context.getColor(android.R.color.white))
-                    imgSticker.setImageDrawable(null)
-                    imgSticker.contentDescription = "Sticker downloading"
+                    binding.layoutStatus.visibility = View.VISIBLE
+                    binding.progressSticker.visibility = View.VISIBLE
+                    binding.txtStatus.text = "Downloading"
+                    binding.txtStatus.setTextColor(context.getColor(android.R.color.white))
+                    clearImage()
+                    binding.imgSticker.contentDescription = "Sticker downloading"
                 }
                 "CONVERTING" -> {
-                    layoutStatus.visibility = View.VISIBLE
-                    progressSticker.visibility = View.VISIBLE
-                    txtStatus.text = "Converting"
-                    txtStatus.setTextColor(itemView.context.getColor(android.R.color.white))
-                    imgSticker.setImageDrawable(null)
-                    imgSticker.contentDescription = "Sticker converting"
+                    binding.layoutStatus.visibility = View.VISIBLE
+                    binding.progressSticker.visibility = View.VISIBLE
+                    binding.txtStatus.text = "Converting"
+                    binding.txtStatus.setTextColor(context.getColor(android.R.color.white))
+                    clearImage()
+                    binding.imgSticker.contentDescription = "Sticker converting"
                 }
                 "STOPPED" -> {
-                    layoutStatus.visibility = View.VISIBLE
-                    progressSticker.visibility = View.GONE
-                    txtStatus.text = "Stopped"
-                    txtStatus.setTextColor(itemView.context.getColor(android.R.color.holo_orange_light))
-                    imgSticker.setImageDrawable(null)
-                    imgSticker.contentDescription = "Sticker download stopped"
+                    binding.layoutStatus.visibility = View.VISIBLE
+                    binding.progressSticker.visibility = View.GONE
+                    binding.txtStatus.text = "Stopped"
+                    binding.txtStatus.setTextColor(context.getColor(android.R.color.holo_orange_light))
+                    clearImage()
+                    binding.imgSticker.contentDescription = "Sticker download stopped"
                 }
                 "READY" -> {
-                    layoutStatus.visibility = View.GONE
+                    binding.layoutStatus.visibility = View.GONE
                     if (sticker.imageFile.isNotEmpty()) {
-                        Glide.with(itemView.context)
+                        Glide.with(context)
                             .load(File(sticker.imageFile))
-                            .into(imgSticker)
+                            .into(binding.imgSticker)
+                    } else {
+                        clearImage()
                     }
-                    imgSticker.contentDescription = sticker.accessibilityText
+                    binding.imgSticker.contentDescription = sticker.accessibilityText
                 }
                 "FAILED" -> {
-                    layoutStatus.visibility = View.VISIBLE
-                    progressSticker.visibility = View.GONE
-                    txtStatus.text = "Failed"
-                    txtStatus.setTextColor(itemView.context.getColor(android.R.color.holo_red_light))
-                    imgSticker.contentDescription = "Sticker download failed"
+                    binding.layoutStatus.visibility = View.VISIBLE
+                    binding.progressSticker.visibility = View.GONE
+                    binding.txtStatus.text = "Failed"
+                    binding.txtStatus.setTextColor(context.getColor(android.R.color.holo_red_light))
+                    clearImage()
+                    binding.imgSticker.contentDescription = "Sticker download failed"
                 }
             }
         }
+
+        fun clearImage() {
+            Glide.with(binding.root.context).clear(binding.imgSticker)
+            binding.imgSticker.setImageDrawable(null)
+        }
+    }
+
+    private object DiffCallback : DiffUtil.ItemCallback<StickerEntity>() {
+        override fun areItemsTheSame(oldItem: StickerEntity, newItem: StickerEntity): Boolean {
+            return if (oldItem.id > 0L && newItem.id > 0L) {
+                oldItem.id == newItem.id
+            } else {
+                oldItem === newItem
+            }
+        }
+
+        override fun areContentsTheSame(oldItem: StickerEntity, newItem: StickerEntity): Boolean =
+            oldItem == newItem
     }
 }

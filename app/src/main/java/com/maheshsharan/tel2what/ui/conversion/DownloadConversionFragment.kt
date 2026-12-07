@@ -1,45 +1,47 @@
 package com.maheshsharan.tel2what.ui.conversion
 
-import android.os.Build
 import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
-import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.Button
-import android.widget.ImageView
-import android.widget.ProgressBar
-import android.widget.TextView
+import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.RecyclerView
 import com.maheshsharan.tel2what.R
-import com.maheshsharan.tel2what.data.local.AppDatabase
-import com.maheshsharan.tel2what.data.network.FileDownloader
-import com.maheshsharan.tel2what.data.network.TelegramBotApi
-import com.maheshsharan.tel2what.data.repository.StickerRepository
-import kotlinx.coroutines.launch
+import com.maheshsharan.tel2what.databinding.FragmentDownloadConversionBinding
+import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
+import java.util.Locale
 
-class DownloadConversionFragment : Fragment(R.layout.fragment_download_conversion) {
+class DownloadConversionFragment : Fragment() {
+
+    private var _binding: FragmentDownloadConversionBinding? = null
+    private val binding get() = _binding!!
 
     private lateinit var viewModel: ConversionViewModel
-    private lateinit var adapter: DownloadStickerAdapter
+    private var adapter: DownloadStickerAdapter? = null
 
     private val requestNotificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            android.util.Log.i("Tel2What", "Notification permission granted")
-        } else {
-            android.util.Log.w("Tel2What", "Notification permission denied")
-        }
+    ) { _ -> }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentDownloadConversionBinding.inflate(inflater, container, false)
+        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     requireContext(),
@@ -49,112 +51,100 @@ class DownloadConversionFragment : Fragment(R.layout.fragment_download_conversio
                 requestNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        
-        // Setup ViewModel
-        val database = AppDatabase.getDatabase(requireContext())
-        val repository = StickerRepository(database.stickerDao(), TelegramBotApi(), FileDownloader())
-        val factory = ConversionViewModelFactory(repository, requireContext())
-        viewModel = ViewModelProvider(requireActivity(), factory)[ConversionViewModel::class.java]
 
-        val btnBack: ImageView = view.findViewById(R.id.btnBack)
-        val btnContinue: Button = view.findViewById(R.id.btnContinue)
-        val btnDownloadMore: Button = view.findViewById(R.id.btnDownloadMore)
-        val btnStop: Button = view.findViewById(R.id.btnStop)
-        val progressBar: ProgressBar = view.findViewById(R.id.progressBar)
-        val recyclerStickers: RecyclerView = view.findViewById(R.id.recyclerStickers)
-        val txtEtaSpeed: TextView = view.findViewById(R.id.txtEtaSpeed)
-        val txtPercent: TextView = view.findViewById(R.id.txtPercent)
-        val txtOverallProgress: TextView = view.findViewById(R.id.txtOverallProgress)
+        val appContainer = requireAppContainer()
+        viewModel = ViewModelProvider(
+            requireActivity(),
+            simpleViewModelFactory { ConversionViewModel(appContainer.conversionManager) }
+        )[ConversionViewModel::class.java]
 
-        // Setup RecyclerView
         adapter = DownloadStickerAdapter()
-        recyclerStickers.adapter = adapter
+        binding.recyclerStickers.adapter = adapter
 
-        // Get Bundle Args passed from TelegramImportFragment
         val packName = arguments?.getString("packName") ?: "Unknown"
         val packTitle = arguments?.getString("packTitle") ?: "Sticker Pack"
-        
-        // Set Toolbar Title
-        val txtPackTitle = view.findViewById<TextView>(R.id.txtPackTitle)
-        txtPackTitle?.text = packTitle
-        
-        // Start Conversion Process
+        binding.txtPackTitle.text = packTitle
+
         viewModel.initAndStart(packName, packTitle)
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.progressData.collect { progress ->
-                val batchTotal = progress.batchTotal.coerceAtLeast(1)
-                val batchCompleted = progress.batchCompleted.coerceIn(0, batchTotal)
+        collectWithLifecycle(viewModel.progressData) { progress ->
+            val batchTotal = progress.batchTotal.coerceAtLeast(1)
+            val batchCompleted = progress.batchCompleted.coerceIn(0, batchTotal)
 
-                progressBar.max = batchTotal
-                progressBar.progress = batchCompleted
+            binding.progressBar.max = batchTotal
+            binding.progressBar.progress = batchCompleted
 
-                val percent = (batchCompleted * 100) / batchTotal
-                txtPercent.text = "$percent%"
+            val percent = (batchCompleted * 100) / batchTotal
+            binding.txtPercent.text = "$percent%"
 
-                // Show better initial state
-                if (progress.isStopped) {
-                    txtEtaSpeed.text = "Conversion stopped by user"
-                } else if (progress.isBatchFinished) {
-                    txtEtaSpeed.text = if (progress.isAllFinished) "All stickers downloaded" else "Batch ready. Continue or download more."
-                } else if (progress.batchCompleted == 0 && progress.batchTotal > 0) {
-                    txtEtaSpeed.text = "Starting conversion..."
+            binding.txtEtaSpeed.text = when {
+                progress.isError -> progress.errorMessage.ifBlank { "Conversion failed. Please try again." }
+                progress.isStopped -> "Conversion stopped by user"
+                progress.isBatchFinished -> if (progress.isAllFinished) {
+                    "All stickers downloaded"
                 } else {
-                    val etaStr = formatEta(progress.etaSeconds)
-                    val speedStr = formatSpeed(progress.speedStickersPerSec)
-                    txtEtaSpeed.text = "$speedStr • ETA $etaStr"
+                    "Batch ready. Continue or download more."
                 }
-
-                txtOverallProgress.text = "Overall: ${progress.overallCompleted} / ${progress.overallTotal}"
-
-                // Show/hide stop button based on conversion state
-                val isConverting = !progress.isBatchFinished && !progress.isStopped && !progress.isError
-                btnStop.visibility = if (isConverting) View.VISIBLE else View.GONE
-                
-                btnDownloadMore.isEnabled = progress.isBatchFinished && !progress.isAllFinished && !progress.isError && !progress.isStopped
-                
-                // Require minimum 4 stickers to continue
-                val canContinue = progress.readyCount >= 4 && !progress.isError && (progress.isBatchFinished || progress.isStopped)
-                btnContinue.isEnabled = canContinue
+                progress.batchCompleted == 0 && progress.batchTotal > 0 -> "Starting conversion..."
+                else -> "${formatSpeed(progress.speedStickersPerSec)} • ETA ${formatEta(progress.etaSeconds)}"
             }
+
+            binding.txtOverallProgress.text =
+                "Overall: ${progress.overallCompleted} / ${progress.overallTotal}"
+
+            val isConverting = !progress.isBatchFinished && !progress.isStopped && !progress.isError
+            binding.btnStop.visibility = if (isConverting) View.VISIBLE else View.GONE
+
+            binding.btnDownloadMore.isEnabled =
+                progress.isBatchFinished && !progress.isAllFinished && !progress.isError && !progress.isStopped
+
+            // Unified WhatsApp minimum: 3 stickers
+            binding.btnContinue.isEnabled =
+                progress.readyCount >= 3 && !progress.isError && (progress.isBatchFinished || progress.isStopped)
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.stickers.collect { list ->
-                adapter.submitList(list)
-            }
+        collectWithLifecycle(viewModel.stickers) { list ->
+            adapter?.submitList(list)
         }
 
-        btnBack.setOnClickListener {
+        binding.btnBack.setOnClickListener {
             findNavController().navigateUp()
         }
 
-        btnDownloadMore.setOnClickListener {
+        binding.btnDownloadMore.setOnClickListener {
             viewModel.downloadNextBatch()
         }
 
-        btnStop.setOnClickListener {
+        binding.btnStop.setOnClickListener {
             viewModel.stopConversion()
         }
 
-        btnContinue.setOnClickListener {
+        binding.btnContinue.setOnClickListener {
             val bundle = Bundle().apply {
                 putString("packName", packName)
             }
-            findNavController().navigate(R.id.action_downloadConversionFragment_to_stickerSelectionFragment, bundle)
+            findNavController().navigate(
+                R.id.action_downloadConversionFragment_to_stickerSelectionFragment,
+                bundle
+            )
         }
     }
 
     private fun formatEta(seconds: Long?): String {
         if (seconds == null) return "--:--"
         val s = seconds.coerceAtLeast(0)
-        val m = s / 60
-        val r = s % 60
-        return String.format("%02d:%02d", m, r)
+        return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
     }
 
     private fun formatSpeed(speed: Double): String {
         if (!speed.isFinite() || speed <= 0.0) return "Speed --"
-        return String.format("Speed %.1f st/s", speed)
+        return String.format(Locale.US, "Speed %.1f st/s", speed)
+    }
+
+    override fun onDestroyView() {
+        binding.recyclerStickers.adapter = null
+        adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 }

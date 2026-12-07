@@ -1,75 +1,81 @@
 package com.maheshsharan.tel2what.ui.selection
 
+import android.graphics.Color
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.google.android.material.card.MaterialCardView
-import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
+import com.maheshsharan.tel2what.databinding.ItemTrayIconBinding
 import java.io.File
+
+data class TrayIconRow(
+    val entity: StickerEntity,
+    val isSelected: Boolean
+)
 
 class TrayIconAdapter(
     private val onIconSelected: (String) -> Unit
-) : RecyclerView.Adapter<TrayIconAdapter.TrayIconViewHolder>() {
+) : ListAdapter<TrayIconRow, TrayIconAdapter.TrayIconViewHolder>(DiffCallback) {
 
-    private var stickers = listOf<StickerEntity>()
-    private var selectedPath: String? = null
-    private var colorPrimary: Int = 0
-    private var colorTransparent: Int = 0
+    private val colorPrimary = Color.parseColor("#128C7E")
+    private val colorTransparent = Color.TRANSPARENT
 
     fun submitList(newList: List<StickerEntity>, currentSelectedPath: String?) {
-        stickers = newList
-        selectedPath = currentSelectedPath
-        notifyDataSetChanged()
+        submitList(newList.map { TrayIconRow(it, it.imageFile == currentSelectedPath) })
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TrayIconViewHolder {
-        if (colorPrimary == 0) {
-            colorPrimary = android.graphics.Color.parseColor("#128C7E") // WhatsApp green fallback
-            colorTransparent = android.graphics.Color.TRANSPARENT
-        }
-
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_tray_icon, parent, false)
-        return TrayIconViewHolder(view, onIconSelected, colorPrimary, colorTransparent)
+        val binding = ItemTrayIconBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return TrayIconViewHolder(binding, onIconSelected, colorPrimary, colorTransparent)
     }
 
     override fun onBindViewHolder(holder: TrayIconViewHolder, position: Int) {
-        val entity = stickers[position]
-        holder.bind(entity, entity.imageFile == selectedPath)
+        holder.bind(getItem(position))
     }
 
-    override fun getItemCount(): Int = stickers.size
+    override fun onViewRecycled(holder: TrayIconViewHolder) {
+        super.onViewRecycled(holder)
+        holder.clearImage()
+    }
 
     class TrayIconViewHolder(
-        itemView: View,
+        private val binding: ItemTrayIconBinding,
         private val onSelected: (String) -> Unit,
         private val colorPrimary: Int,
         private val colorTransparent: Int
-    ) : RecyclerView.ViewHolder(itemView) {
+    ) : RecyclerView.ViewHolder(binding.root) {
 
-        private val cardTrayIcon: MaterialCardView = itemView.findViewById(R.id.cardTrayIcon)
-        private val imgTrayIcon: ImageView = itemView.findViewById(R.id.imgTrayIcon)
-
-        fun bind(entity: StickerEntity, isSelected: Boolean) {
-            Glide.with(itemView.context)
+        fun bind(row: TrayIconRow) {
+            val entity = row.entity
+            Glide.with(binding.root.context)
                 .load(File(entity.imageFile))
-                .into(imgTrayIcon)
+                .into(binding.imgTrayIcon)
 
-            imgTrayIcon.contentDescription = entity.accessibilityText
+            binding.imgTrayIcon.contentDescription = entity.accessibilityText
+            binding.cardTrayIcon.strokeColor = if (row.isSelected) colorPrimary else colorTransparent
 
-            if (isSelected) {
-                cardTrayIcon.strokeColor = colorPrimary
-            } else {
-                cardTrayIcon.strokeColor = colorTransparent
-            }
-
-            itemView.setOnClickListener {
+            binding.root.setOnClickListener {
                 onSelected(entity.imageFile)
             }
         }
+
+        fun clearImage() {
+            Glide.with(binding.root.context).clear(binding.imgTrayIcon)
+        }
+    }
+
+    private object DiffCallback : DiffUtil.ItemCallback<TrayIconRow>() {
+        override fun areItemsTheSame(oldItem: TrayIconRow, newItem: TrayIconRow): Boolean =
+            oldItem.entity.id == newItem.entity.id
+
+        override fun areContentsTheSame(oldItem: TrayIconRow, newItem: TrayIconRow): Boolean =
+            oldItem == newItem
     }
 }

@@ -1,101 +1,106 @@
 package com.maheshsharan.tel2what.ui.manual
 
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.Button
-import android.widget.ImageView
-import android.widget.TextView
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.card.MaterialCardView
 import com.maheshsharan.tel2what.R
-import com.maheshsharan.tel2what.data.local.AppDatabase
-import com.maheshsharan.tel2what.data.network.FileDownloader
-import com.maheshsharan.tel2what.data.network.TelegramBotApi
-import com.maheshsharan.tel2what.data.repository.StickerRepository
-import kotlinx.coroutines.launch
+import com.maheshsharan.tel2what.databinding.FragmentManualUploadBinding
+import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 
-class ManualUploadFragment : Fragment(R.layout.fragment_manual_upload) {
+class ManualUploadFragment : Fragment() {
+
+    private var _binding: FragmentManualUploadBinding? = null
+    private val binding get() = _binding!!
 
     private lateinit var viewModel: ManualUploadViewModel
-    private lateinit var adapter: ManualUploadAdapter
+    private var adapter: ManualUploadAdapter? = null
 
-    private val selectImagesLauncher = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+    private val selectImagesLauncher = registerForActivityResult(
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
         if (uris.isNotEmpty()) {
             viewModel.addFiles(uris)
         }
     }
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentManualUploadBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val database = AppDatabase.getDatabase(requireContext())
-        val repository = StickerRepository(database.stickerDao(), TelegramBotApi(), FileDownloader())
-        val factory = ManualUploadViewModelFactory(repository, requireContext())
-        viewModel = ViewModelProvider(this, factory)[ManualUploadViewModel::class.java]
-
-        val btnBack: ImageView = view.findViewById(R.id.btnBack)
-        val btnProcess: Button = view.findViewById(R.id.btnProcess)
-        val btnClear: TextView = view.findViewById(R.id.btnClear)
-        val cardAddFiles: MaterialCardView = view.findViewById(R.id.cardAddFiles)
-        val txtSelectedCount: TextView = view.findViewById(R.id.txtSelectedCount)
-        val recyclerManualUploads: RecyclerView = view.findViewById(R.id.recyclerManualUploads)
+        val appContainer = requireAppContainer()
+        viewModel = ViewModelProvider(
+            this,
+            simpleViewModelFactory { ManualUploadViewModel(appContainer.repository, appContainer.appContext) }
+        )[ManualUploadViewModel::class.java]
 
         adapter = ManualUploadAdapter { uri ->
             viewModel.removeFile(uri)
         }
-        recyclerManualUploads.adapter = adapter
+        binding.recyclerManualUploads.adapter = adapter
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.selectedFiles.collect { items ->
-                adapter.submitList(items, viewModel.isProcessing.value)
-                txtSelectedCount.text = "${items.size}/30"
-                btnProcess.isEnabled = items.size in 3..30 && !viewModel.isProcessing.value
+        collectWithLifecycle(viewModel.selectedFiles) { items ->
+            val processing = viewModel.isProcessing.value
+            adapter?.submitList(items, processing)
+            binding.txtSelectedCount.text = "${items.size}/30"
+            binding.btnProcess.isEnabled = items.size in 3..30 && !processing
+        }
+
+        collectWithLifecycle(viewModel.isProcessing) { isProcessing ->
+            adapter?.submitList(viewModel.selectedFiles.value, isProcessing)
+            binding.cardAddFiles.isEnabled = !isProcessing
+            binding.btnClear.isEnabled = !isProcessing
+            if (isProcessing) {
+                binding.btnProcess.text = "Processing..."
+                binding.btnProcess.isEnabled = false
+            } else {
+                binding.btnProcess.text = "Process Files"
+                val count = viewModel.selectedFiles.value.size
+                binding.btnProcess.isEnabled = count in 3..30
             }
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.isProcessing.collect { isProcessing ->
-                adapter.submitList(viewModel.selectedFiles.value, isProcessing)
-                cardAddFiles.isEnabled = !isProcessing
-                btnClear.isEnabled = !isProcessing
-                if (isProcessing) {
-                    btnProcess.text = "Processing..."
-                    btnProcess.isEnabled = false
-                } else {
-                    btnProcess.text = "Process Files"
-                    val count = viewModel.selectedFiles.value.size
-                    btnProcess.isEnabled = count in 3..30
-                }
-            }
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.processSuccess.collect { packId ->
-                if (packId != null) {
-                    // Navigate to Export directly since tray icon is auto-generated from first sticker
+        collectWithLifecycle(viewModel.events) { event ->
+            when (event) {
+                is ManualUploadEvent.NavigateToSelection -> {
                     val bundle = Bundle().apply {
-                        putString("packName", packId)
+                        putString("packName", event.packId)
                     }
-                    findNavController().navigate(R.id.action_manualUploadFragment_to_stickerSelectionFragment, bundle)
+                    findNavController().navigate(
+                        R.id.action_manualUploadFragment_to_stickerSelectionFragment,
+                        bundle
+                    )
+                }
+                is ManualUploadEvent.ShowError -> {
+                    Toast.makeText(requireContext(), event.message, Toast.LENGTH_LONG).show()
                 }
             }
         }
 
-        btnBack.setOnClickListener {
+        binding.btnBack.setOnClickListener {
             findNavController().navigateUp()
         }
 
-        btnClear.setOnClickListener {
+        binding.btnClear.setOnClickListener {
             viewModel.clearFiles()
         }
 
-        cardAddFiles.setOnClickListener {
+        binding.cardAddFiles.setOnClickListener {
             if (viewModel.selectedFiles.value.size < 30) {
                 selectImagesLauncher.launch("image/*")
             } else {
@@ -103,8 +108,15 @@ class ManualUploadFragment : Fragment(R.layout.fragment_manual_upload) {
             }
         }
 
-        btnProcess.setOnClickListener {
+        binding.btnProcess.setOnClickListener {
             viewModel.processFiles()
         }
+    }
+
+    override fun onDestroyView() {
+        binding.recyclerManualUploads.adapter = null
+        adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 }

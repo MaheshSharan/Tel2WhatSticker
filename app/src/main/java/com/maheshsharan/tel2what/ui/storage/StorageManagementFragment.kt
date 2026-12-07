@@ -1,43 +1,49 @@
 package com.maheshsharan.tel2what.ui.storage
 
-import android.content.DialogInterface
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
-import android.widget.Button
-import android.widget.ImageView
-import android.widget.TextView
+import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.RecyclerView
-import com.maheshsharan.tel2what.R
-import com.maheshsharan.tel2what.data.local.AppDatabase
-import com.maheshsharan.tel2what.data.network.FileDownloader
-import com.maheshsharan.tel2what.data.network.TelegramBotApi
-import com.maheshsharan.tel2what.data.repository.StickerRepository
+import com.bumptech.glide.Glide
+import com.maheshsharan.tel2what.databinding.FragmentStorageManagementBinding
+import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.formatFileSize
+import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class StorageManagementFragment : Fragment(R.layout.fragment_storage_management) {
+class StorageManagementFragment : Fragment() {
+
+    private var _binding: FragmentStorageManagementBinding? = null
+    private val binding get() = _binding!!
 
     private lateinit var viewModel: StorageViewModel
-    private lateinit var adapter: StorageAdapter
+    private var adapter: StorageAdapter? = null
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentStorageManagementBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val database = AppDatabase.getDatabase(requireContext())
-        val repository = StickerRepository(database.stickerDao(), TelegramBotApi(), FileDownloader())
-        val factory = StorageViewModelFactory(repository, requireContext())
-        viewModel = ViewModelProvider(this, factory)[StorageViewModel::class.java]
-
-        val btnBack: ImageView = view.findViewById(R.id.btnBack)
-        
-        val btnClearCache: Button? = view.findViewById(R.id.btnClearCache)
-        val btnDeleteAll: Button? = view.findViewById(R.id.btnDeleteAll)
-        val recyclerStoragePacks: RecyclerView? = view.findViewById(R.id.recyclerStoragePacks)
-        val txtTotalSize: TextView? = view.findViewById(R.id.txtTotalSize)
+        val appContainer = requireAppContainer()
+        viewModel = ViewModelProvider(
+            this,
+            simpleViewModelFactory { StorageViewModel(appContainer.repository, appContainer.appContext) }
+        )[StorageViewModel::class.java]
 
         adapter = StorageAdapter(
             onClearCacheClick = { packId, packName ->
@@ -57,36 +63,35 @@ class StorageManagementFragment : Fragment(R.layout.fragment_storage_management)
                 }
             }
         )
-        recyclerStoragePacks?.adapter = adapter
+        binding.recyclerStoragePacks.adapter = adapter
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.storageInfo.collect { infos ->
-                adapter.submitList(infos)
-            }
+        collectWithLifecycle(viewModel.storageInfo) { infos ->
+            adapter?.submitList(infos)
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.totalUsageBytes.collect { bytes ->
-                txtTotalSize?.text = formatFileSize(bytes)
-            }
+        collectWithLifecycle(viewModel.totalUsageBytes) { bytes ->
+            binding.txtTotalSize.text = formatFileSize(bytes)
         }
 
         viewModel.loadStorageData()
 
-        btnBack.setOnClickListener {
+        binding.btnBack.setOnClickListener {
             findNavController().navigateUp()
         }
 
-        btnClearCache?.setOnClickListener {
+        binding.btnClearCache.setOnClickListener {
             showConfirmationDialog(
                 title = "Clear Cache",
                 message = "Clear all app cache?"
             ) {
-                viewLifecycleOwner.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    requireContext().cacheDir.deleteRecursively()
-                    com.bumptech.glide.Glide.get(requireContext()).clearDiskCache()
-                    launch(kotlinx.coroutines.Dispatchers.Main) {
-                        com.bumptech.glide.Glide.get(requireContext()).clearMemory()
+                val appContext = appContainer.appContext
+                viewLifecycleOwner.lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        appContext.cacheDir.deleteRecursively()
+                        Glide.get(appContext).clearDiskCache()
+                    }
+                    Glide.get(appContext).clearMemory()
+                    if (isAdded) {
                         AlertDialog.Builder(requireContext())
                             .setMessage("Cache cleared successfully.")
                             .setPositiveButton("OK", null)
@@ -96,7 +101,7 @@ class StorageManagementFragment : Fragment(R.layout.fragment_storage_management)
             }
         }
 
-        btnDeleteAll?.setOnClickListener {
+        binding.btnDeleteAll.setOnClickListener {
             showConfirmationDialog(
                 title = "Confirm Deletion",
                 message = "Delete all sticker packs? This action cannot be undone."
@@ -113,5 +118,12 @@ class StorageManagementFragment : Fragment(R.layout.fragment_storage_management)
             .setPositiveButton("OK") { _, _ -> onConfirm() }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    override fun onDestroyView() {
+        binding.recyclerStoragePacks.adapter = null
+        adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 }
