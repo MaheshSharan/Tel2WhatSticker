@@ -13,13 +13,27 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface StickerDao {
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertPack(pack: StickerPackEntity)
+    // Use IGNORE so re-inserting an existing pack never triggers ForeignKey.CASCADE deletion.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPack(pack: StickerPackEntity): Long
 
     // Safe update: generates UPDATE...SET...WHERE, does NOT trigger ForeignKey CASCADE.
     // Use this for all modifications to an existing pack row that already has child sticker rows.
     @Update
     suspend fun updatePack(pack: StickerPackEntity)
+
+    @Transaction
+    suspend fun upsertPack(pack: StickerPackEntity) {
+        if (insertPack(pack) == -1L) {
+            updatePack(pack)
+        }
+    }
+
+    @Query("UPDATE sticker_packs SET sizeBytes = :sizeBytes WHERE identifier = :packId")
+    suspend fun updatePackSize(packId: String, sizeBytes: Long)
+
+    @Query("SELECT COUNT(*) FROM stickers WHERE packId = :packId AND status = 'READY'")
+    suspend fun getReadyStickerCount(packId: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStickers(stickers: List<StickerEntity>): LongArray

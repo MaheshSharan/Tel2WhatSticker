@@ -3,12 +3,17 @@ package com.maheshsharan.tel2what
 import android.app.Application
 import android.os.StrictMode
 import android.util.Log
+import com.maheshsharan.tel2what.di.AppContainer
 
 class Tel2WhatApplication : Application() {
 
+    lateinit var container: AppContainer
+        private set
+
     override fun onCreate() {
         super.onCreate()
-        
+        container = AppContainer(this)
+
         if (BuildConfig.DEBUG) {
             setupStrictMode()
         }

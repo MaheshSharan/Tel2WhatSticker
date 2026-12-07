@@ -30,11 +30,19 @@ class StickerRepository(
     suspend fun downloadBinary(url: String, destFile: java.io.File) = fileDownloader.downloadFile(url, destFile)
 
     suspend fun insertPack(pack: StickerPackEntity) {
-        stickerDao.insertPack(pack)
+        stickerDao.upsertPack(pack)
     }
 
     suspend fun updatePack(pack: StickerPackEntity) {
         stickerDao.updatePack(pack)
+    }
+
+    suspend fun updatePackSize(packId: String, sizeBytes: Long) {
+        stickerDao.updatePackSize(packId, sizeBytes)
+    }
+
+    suspend fun getReadyStickerCount(packId: String): Int {
+        return stickerDao.getReadyStickerCount(packId)
     }
 
     suspend fun insertStickers(stickers: List<StickerEntity>): LongArray {

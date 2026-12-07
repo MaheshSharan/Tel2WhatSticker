@@ -29,7 +29,6 @@ class StickerContentProvider : ContentProvider() {
         private const val METADATA_CODE_FOR_SINGLE_PACK = 2  // metadata/*        (one pack by id)
         private const val STICKERS_CODE                 = 3  // stickers/*        (sticker list for a pack)
         private const val STICKERS_ASSET_CODE           = 4  // stickers_asset/*/* (sticker file bytes)
-        private const val STICKER_PACK_TRAY_ICON_CODE   = 5  // stickers_asset/*/* (tray icon bytes, same path)
 
         // ── Metadata cursor column names ──────────────────────────────────────
         // These exact string values are required by WhatsApp. Do NOT change them.
@@ -109,9 +108,12 @@ class StickerContentProvider : ContentProvider() {
         )
 
         // Use synchronous DAO call directly - no runBlocking needed
-        val packs = database.stickerDao().getAllPacksSyncBlocking()
-        val filtered = if (identifier != null) packs.filter { it.identifier == identifier } else packs
-        for (pack in filtered) {
+        val packs = if (identifier != null) {
+            listOfNotNull(database.stickerDao().getPackByIdBlocking(identifier))
+        } else {
+            database.stickerDao().getAllPacksSyncBlocking()
+        }
+        for (pack in packs) {
             Log.i(TAG, "Provider:packMetadata id=${pack.identifier} tray=${pack.trayImageFile}")
             cursor.addRow(
                 arrayOf(
@@ -173,7 +175,6 @@ class StickerContentProvider : ContentProvider() {
             METADATA_CODE_FOR_SINGLE_PACK -> "vnd.android.cursor.item/vnd.$AUTHORITY.$METADATA"
             STICKERS_CODE                 -> "vnd.android.cursor.dir/vnd.$AUTHORITY.$STICKERS"
             STICKERS_ASSET_CODE           -> "image/webp"
-            STICKER_PACK_TRAY_ICON_CODE   -> "image/webp"
             else -> throw IllegalArgumentException("Unknown URI: $uri")
         }
     }

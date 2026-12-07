@@ -40,11 +40,17 @@ val TelegramStickerSet.previewFileId: String?
 
 object TelegramResponseParser {
 
+    private fun JSONObject.optNonEmptyString(key: String): String? {
+        if (isNull(key)) return null
+        val value = optString(key, "")
+        return value.takeIf { it.isNotBlank() }
+    }
+
     private fun parsePhotoSize(obj: JSONObject?): PhotoSize? {
         if (obj == null) return null
         return PhotoSize(
-            fileId = obj.optString("file_id"),
-            fileUniqueId = obj.optString("file_unique_id"),
+            fileId = obj.optNonEmptyString("file_id") ?: "",
+            fileUniqueId = obj.optNonEmptyString("file_unique_id") ?: "",
             fileSize = obj.optLong("file_size", 0),
             width = obj.optInt("width", 0),
             height = obj.optInt("height", 0)
@@ -77,7 +83,7 @@ object TelegramResponseParser {
                             height = stickerObj.optInt("height", 512),
                             isAnimated = stickerObj.optBoolean("is_animated", false),
                             isVideo = stickerObj.optBoolean("is_video", false),
-                            emoji = stickerObj.optString("emoji"),
+                            emoji = stickerObj.optNonEmptyString("emoji"),
                             thumbnail = parsePhotoSize(stickerObj.optJSONObject("thumbnail")),
                             thumb = parsePhotoSize(stickerObj.optJSONObject("thumb"))
                         )
@@ -99,7 +105,7 @@ object TelegramResponseParser {
             if (!root.optBoolean("ok", false)) return null
 
             val result = root.getJSONObject("result")
-            return result.optString("file_path")
+            return result.optNonEmptyString("file_path")
         } catch (e: Exception) {
             e.printStackTrace()
             return null

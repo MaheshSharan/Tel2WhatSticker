@@ -1,6 +1,7 @@
 package com.maheshsharan.tel2what.data.network
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -8,9 +9,9 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 
-class FileDownloader {
-
-    private val client = OkHttpClient()
+class FileDownloader(
+    private val client: OkHttpClient = OkHttpClient()
+) {
 
     /**
      * Downloads a file from the provided URL to the specific destination File.
@@ -19,9 +20,7 @@ class FileDownloader {
      * @return Boolean true if successful, false otherwise.
      */
     suspend fun downloadFile(url: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
-        Log.i("Tel2What:FileDownloader", "Starting download")
-        Log.i("Tel2What:FileDownloader", "URL: $url")
-        Log.i("Tel2What:FileDownloader", "Destination: ${destFile.absolutePath}")
+        Log.i("Tel2What:FileDownloader", "Starting download to ${destFile.name}")
         
         val request = Request.Builder()
             .url(url)
@@ -62,9 +61,13 @@ class FileDownloader {
                 Log.i("Tel2What:FileDownloader", "Download complete. File size: ${destFile.length()} bytes")
                 return@withContext true
             }
+        } catch (e: CancellationException) {
+            if (destFile.exists()) {
+                destFile.delete()
+            }
+            throw e
         } catch (e: Exception) {
             Log.e("Tel2What:FileDownloader", "Download exception: ${e.message}", e)
-            e.printStackTrace()
             // Cleanup incomplete file if any error occurs
             if (destFile.exists()) {
                 destFile.delete()

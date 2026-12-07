@@ -3,6 +3,7 @@ package com.maheshsharan.tel2what.data.network
 import android.util.Log
 import com.maheshsharan.tel2what.data.network.model.TelegramResponseParser
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -11,10 +12,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
-class TelegramBotApi {
+class TelegramBotApi(
+    private val client: OkHttpClient = OkHttpClient()
+) {
 
     private val botToken = com.maheshsharan.tel2what.BuildConfig.TELEGRAM_BOT_TOKEN
-    private val client = OkHttpClient()
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -32,13 +34,11 @@ class TelegramBotApi {
 
         try {
             client.newCall(request).execute().use { response ->
-                if (response.code == 401 || response.code == 404) {
-                    if (response.code == 401) {
-                        return@withContext Result.failure(Exception("Invalid Telegram Bot Token. Please configure a valid token in your local.properties file."))
-                    } else if (response.code == 404 && response.message.contains("Not Found", ignoreCase = true)) {
-                        // Sometimes telegram returns 404 Not Found for bad tokens if the URL path mismatches.
-                        return@withContext Result.failure(Exception("Bot endpoint not found. Your Bot Token might be invalid or restricted."))
-                    }
+                if (response.code == 401) {
+                    return@withContext Result.failure(Exception("Invalid Telegram Bot Token. Please configure a valid token in your local.properties file."))
+                } else if (response.code == 404) {
+                    // Telegram returns 404 for bad tokens or invalid bot endpoints (HTTP/2 omits reason phrase).
+                    return@withContext Result.failure(Exception("Bot endpoint not found. Your Bot Token might be invalid or restricted."))
                 }
 
                 val bodyStr = response.body?.string() ?: ""
@@ -63,10 +63,12 @@ class TelegramBotApi {
                     return@withContext Result.failure(Exception("Failed to parse the sticker pack data from Telegram."))
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: java.net.UnknownHostException) {
             return@withContext Result.failure(Exception("No internet connection. Please check your network and try again."))
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("Tel2What:TelegramAPI", "getStickerSet failed", e)
             return@withContext Result.failure(Exception("Network error: ${e.localizedMessage}"))
         }
     }
