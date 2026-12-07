@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Tel2What.Card"
+    android:layout_width="136dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="72dp"
+            android:layout_height="72dp" />
+
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="96dp"
+            android:layout_height="14dp"
+            android:layout_marginTop="10dp" />
+
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="68dp"
+            android:layout_height="12dp"
+            android:layout_marginTop="6dp" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

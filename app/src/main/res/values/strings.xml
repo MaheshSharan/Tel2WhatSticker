@@ -1,4 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tel2What</string>
+    <string name="app_tagline">Telegram to WhatsApp Stickers</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_navigate_back">Navigate back</string>
+    <string name="cd_storage_management">Storage management</string>
+    <string name="cd_pack_icon">Sticker pack tray icon</string>
+    <string name="cd_sticker_preview">Sticker preview</string>
+    <string name="cd_selected_badge">Selected sticker</string>
+    <string name="cd_remove_sticker">Remove sticker</string>
+    <string name="cd_clear_pack_cache">Clear pack cache</string>
+    <string name="cd_delete_pack">Delete pack</string>
+    <string name="cd_external_link">Open external link</string>
+    <string name="cd_onboarding_illustration">Onboarding illustration</string>
+
+    <!-- Common Actions & States -->
+    <string name="action_retry">Retry</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_next">Next</string>
+    <string name="action_get_started">Get Started</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_see_all">See all</string>
+
+    <!-- WhatsApp Rules -->
+    <string name="rule_pack_limits">WhatsApp rules: 3–30 stickers per pack • Static or Animated only (no mixing)</string>
+    <string name="rule_manual_limits">Select 3–30 images (PNG, JPG, WEBP) • 512×512 ≤100 KB</string>
+    <string name="rule_tray_limits">Tray icon: 96×96 WebP • ≤50 KB • Transparent background supported</string>
+    <string name="rule_telegram_batch">Downloads in batches of 30 • Minimum 3 stickers required</string>
+
+    <!-- Empty & Error Defaults -->
+    <string name="empty_recent_packs_title">No sticker packs yet</string>
+    <string name="empty_recent_packs_subtitle">Import a Telegram pack or upload your own images to get started.</string>
+    <string name="empty_manual_title">No images selected</string>
+    <string name="empty_manual_subtitle">Tap above to pick 3 to 30 images from your device.</string>
+    <string name="empty_selection_title">No ready stickers</string>
+    <string name="empty_selection_subtitle">Go back and convert at least 3 stickers first.</string>
+    <string name="empty_storage_title">Library is empty</string>
+    <string name="empty_storage_subtitle">Converted packs and cached files will appear here.</string>
 </resources>

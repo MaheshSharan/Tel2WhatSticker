@@ -1,22 +1,32 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Tel2What" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_dark</item>
-        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/black</item>
+        <item name="colorPrimaryContainer">@color/primary_dark</item>
+        <item name="colorOnPrimaryContainer">@color/white</item>
 
         <!-- Dark Mode Defaults -->
         <item name="android:windowBackground">@color/background_dark</item>
         <item name="android:colorBackground">@color/background_dark</item>
         <item name="colorSurface">@color/surface_dark</item>
         <item name="colorOnSurface">@color/text_main_dark</item>
+        <item name="colorSurfaceVariant">@color/surface_variant_dark</item>
+        <item name="colorOnSurfaceVariant">@color/text_sec_dark</item>
+        <item name="colorOutline">@color/outline_dark</item>
         <item name="colorOnBackground">@color/text_main_dark</item>
+
+        <item name="colorError">@color/error_color</item>
+        <item name="colorOnError">@color/white</item>
+        <item name="colorErrorContainer">@color/error_container_dark</item>
+        <item name="colorOnErrorContainer">@color/on_error_container_dark</item>
 
         <item name="android:textColorPrimary">@color/text_main_dark</item>
         <item name="android:textColorSecondary">@color/text_sec_dark</item>
 
-        <!-- Status bar -->
+        <!-- System bars -->
         <item name="android:statusBarColor">@color/background_dark</item>
+        <item name="android:navigationBarColor">@color/nav_bar_dark</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
