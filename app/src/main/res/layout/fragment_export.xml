@@ -22,11 +22,8 @@
 
             <ImageView
                 android:id="@+id/btnBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                style="@style/Widget.Tel2What.ToolbarBackButton"
                 android:layout_gravity="start"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:padding="8dp"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="?attr/colorOnSurface" />
 
@@ -46,8 +43,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:paddingBottom="100dp"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/bottomActions"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout">
 
         <LinearLayout
@@ -56,18 +52,15 @@
             android:orientation="vertical"
             android:padding="24dp">
 
-            <!-- Pack Preview Card -->
             <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.Tel2What.Card"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="1dp"
-                app:strokeColor="?attr/colorButtonNormal"
-                app:strokeWidth="1dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:padding="16dp">
 
@@ -75,9 +68,10 @@
                         android:id="@+id/imgTrayPreview"
                         android:layout_width="64dp"
                         android:layout_height="64dp"
-                        android:background="?attr/colorButtonNormal"
+                        android:background="?attr/colorSurfaceVariant"
+                        android:contentDescription="@string/cd_pack_icon"
                         android:scaleType="centerCrop"
-                        android:src="@android:drawable/ic_menu_gallery" />
+                        tools:src="@android:drawable/ic_menu_gallery" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -95,74 +89,84 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/txtPackSummary"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="12 Stickers • WhatsApp Ready"
-                            android:textColor="?attr/android:textColorSecondary"
-                            android:textSize="14sp" />
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="14sp"
+                            tools:text="12 Stickers • WhatsApp Ready" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <TextView
+            <include
+                android:id="@+id/errorBanner"
+                layout="@layout/view_state_error_banner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp"
-                android:text="Pack Name"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="16dp" />
 
-            <EditText
-                android:id="@+id/etPackName"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_rounded_input"
-                android:hint="e.g. Anime Reactions"
-                android:paddingHorizontal="16dp"
-                android:textColor="?attr/colorOnSurface" />
-
-            <TextView
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layoutPackName"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Author Name"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:hint="Pack Name"
+                app:counterEnabled="true"
+                app:counterMaxLength="128"
+                app:errorEnabled="true">
 
-            <EditText
-                android:id="@+id/etAuthorName"
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etPackName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="textCapWords"
+                    android:maxLength="128"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layoutAuthorName"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/bg_rounded_input"
-                android:hint="Your name (optional)"
-                android:paddingHorizontal="16dp"
-                android:textColor="?attr/colorOnSurface" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="Author Name"
+                app:counterEnabled="true"
+                app:counterMaxLength="128"
+                app:errorEnabled="true">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etAuthorName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="textPersonName"
+                    android:maxLength="128"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
 
         </LinearLayout>
     </ScrollView>
 
     <LinearLayout
+        android:id="@+id/bottomActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_bottom_gradient"
         android:padding="16dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnExport"
+            style="@style/Widget.Tel2What.PrimaryButton"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:backgroundTint="?attr/colorPrimary"
+            android:layout_height="wrap_content"
             android:text="Add to WhatsApp"
-            android:textColor="@color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp" />
+            android:textSize="16sp" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

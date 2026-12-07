@@ -38,7 +38,9 @@ class ExportFragment : Fragment() {
         } else {
             val validationError = result.data?.getStringExtra("validation_error")
             val msg = validationError ?: "WhatsApp export cancelled or did not complete."
-            Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
+            binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+            binding.errorBanner.txtErrorMessage.text = msg
+            binding.errorBanner.btnErrorRetry.visibility = View.GONE
         }
     }
 
@@ -71,11 +73,17 @@ class ExportFragment : Fragment() {
                         .load(File(pack.trayImageFile))
                         .into(binding.imgTrayPreview)
                 }
+                val count = viewModel.stickersCount.value
+                val typeLabel = if (pack.animatedStickerPack) "Animated" else "Static"
+                binding.txtPackSummary.text = "$count Stickers • $typeLabel • WhatsApp Ready"
             }
         }
 
         collectWithLifecycle(viewModel.stickersCount) { count ->
             binding.btnExport.isEnabled = count in 3..30
+            val pack = viewModel.pack.value
+            val typeLabel = if (pack?.animatedStickerPack == true) "Animated" else "Static"
+            binding.txtPackSummary.text = "$count Stickers • $typeLabel • WhatsApp Ready"
         }
 
         viewModel.loadPackDetails(packName)
@@ -85,16 +93,20 @@ class ExportFragment : Fragment() {
         }
 
         binding.btnExport.setOnClickListener {
+            binding.layoutPackName.error = null
+            binding.layoutAuthorName.error = null
+            binding.errorBanner.cardErrorBanner.visibility = View.GONE
+
             val name = binding.etPackName.text?.toString()?.trim().orEmpty()
             val author = binding.etAuthorName.text?.toString()?.trim().orEmpty()
 
             if (name.isEmpty()) {
-                binding.etPackName.error = "Pack name is required"
+                binding.layoutPackName.error = "Pack name is required"
                 binding.etPackName.requestFocus()
                 return@setOnClickListener
             }
             if (author.isEmpty()) {
-                binding.etAuthorName.error = "Author name is required"
+                binding.layoutAuthorName.error = "Author name is required"
                 binding.etAuthorName.requestFocus()
                 return@setOnClickListener
             }
@@ -122,7 +134,9 @@ class ExportFragment : Fragment() {
             whatsappLauncher.launch(intent)
             Toast.makeText(requireContext(), "Opening WhatsApp...", Toast.LENGTH_SHORT).show()
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(requireContext(), "WhatsApp is not installed", Toast.LENGTH_LONG).show()
+            binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+            binding.errorBanner.txtErrorMessage.text = "WhatsApp is not installed on this device."
+            binding.errorBanner.btnErrorRetry.visibility = View.GONE
         }
     }
 

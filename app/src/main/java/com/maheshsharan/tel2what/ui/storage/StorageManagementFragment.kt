@@ -65,8 +65,24 @@ class StorageManagementFragment : Fragment() {
         )
         binding.recyclerStoragePacks.adapter = adapter
 
+        binding.emptyStorage.txtEmptyTitle.setText(com.maheshsharan.tel2what.R.string.empty_storage_title)
+        binding.emptyStorage.txtEmptySubtitle.setText(com.maheshsharan.tel2what.R.string.empty_storage_subtitle)
+
+        collectWithLifecycle(viewModel.isLoading) { loading ->
+            binding.skeletonStorage.skeletonStickerGrid.visibility = if (loading) View.VISIBLE else View.GONE
+            if (loading) {
+                binding.emptyStorage.stateEmptyContainer.visibility = View.GONE
+                binding.recyclerStoragePacks.visibility = View.GONE
+            }
+        }
+
         collectWithLifecycle(viewModel.storageInfo) { infos ->
             adapter?.submitList(infos)
+            binding.btnDeleteAll.isEnabled = infos.isNotEmpty()
+            if (!viewModel.isLoading.value) {
+                binding.emptyStorage.stateEmptyContainer.visibility = if (infos.isEmpty()) View.VISIBLE else View.GONE
+                binding.recyclerStoragePacks.visibility = if (infos.isEmpty()) View.GONE else View.VISIBLE
+            }
         }
 
         collectWithLifecycle(viewModel.totalUsageBytes) { bytes ->

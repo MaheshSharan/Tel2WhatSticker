@@ -42,12 +42,21 @@ class StickerSelectionFragment : Fragment() {
             simpleViewModelFactory { SelectionViewModel(appContainer.repository) }
         )[SelectionViewModel::class.java]
 
+        binding.rulesBanner.txtRulesText.setText(R.string.rule_pack_limits)
+        binding.emptySelection.txtEmptyTitle.setText(R.string.empty_selection_title)
+        binding.emptySelection.txtEmptySubtitle.setText(R.string.empty_selection_subtitle)
+        binding.skeletonGrid.skeletonStickerGrid.visibility = View.VISIBLE
+        binding.recyclerStickers.visibility = View.GONE
+
         adapter = SelectableStickerAdapter { stickerId ->
             viewModel.toggleSelection(stickerId)
         }
         binding.recyclerStickers.adapter = adapter
 
         collectWithLifecycle(viewModel.stickers) { items ->
+            binding.skeletonGrid.skeletonStickerGrid.visibility = View.GONE
+            binding.emptySelection.stateEmptyContainer.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            binding.recyclerStickers.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
             adapter?.submitList(items)
         }
 

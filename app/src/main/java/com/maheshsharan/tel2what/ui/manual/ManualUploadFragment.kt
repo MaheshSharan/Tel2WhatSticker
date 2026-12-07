@@ -49,6 +49,10 @@ class ManualUploadFragment : Fragment() {
             simpleViewModelFactory { ManualUploadViewModel(appContainer.repository, appContainer.appContext) }
         )[ManualUploadViewModel::class.java]
 
+        binding.rulesBanner.txtRulesText.setText(R.string.rule_manual_limits)
+        binding.emptyManual.txtEmptyTitle.setText(R.string.empty_manual_title)
+        binding.emptyManual.txtEmptySubtitle.setText(R.string.empty_manual_subtitle)
+
         adapter = ManualUploadAdapter { uri ->
             viewModel.removeFile(uri)
         }
@@ -59,6 +63,15 @@ class ManualUploadFragment : Fragment() {
             adapter?.submitList(items, processing)
             binding.txtSelectedCount.text = "${items.size}/30"
             binding.btnProcess.isEnabled = items.size in 3..30 && !processing
+            binding.btnClear.isEnabled = items.isNotEmpty() && !processing
+            binding.emptyManual.stateEmptyContainer.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            binding.recyclerManualUploads.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+            if (items.size in 1..2) {
+                binding.rulesBanner.txtRulesText.text =
+                    "Add ${3 - items.size} more image(s) — minimum 3 required"
+            } else {
+                binding.rulesBanner.txtRulesText.setText(R.string.rule_manual_limits)
+            }
         }
 
         collectWithLifecycle(viewModel.isProcessing) { isProcessing ->
@@ -78,6 +91,7 @@ class ManualUploadFragment : Fragment() {
         collectWithLifecycle(viewModel.events) { event ->
             when (event) {
                 is ManualUploadEvent.NavigateToSelection -> {
+                    binding.errorBanner.cardErrorBanner.visibility = View.GONE
                     val bundle = Bundle().apply {
                         putString("packName", event.packId)
                     }
@@ -87,7 +101,9 @@ class ManualUploadFragment : Fragment() {
                     )
                 }
                 is ManualUploadEvent.ShowError -> {
-                    Toast.makeText(requireContext(), event.message, Toast.LENGTH_LONG).show()
+                    binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+                    binding.errorBanner.txtErrorMessage.text = event.message
+                    binding.errorBanner.btnErrorRetry.visibility = View.GONE
                 }
             }
         }

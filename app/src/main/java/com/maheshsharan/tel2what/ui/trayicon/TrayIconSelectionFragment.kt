@@ -60,6 +60,8 @@ class TrayIconSelectionFragment : Fragment() {
         val packName = arguments?.getString("packName") ?: return
         val selectedIds = arguments?.getLongArray("selectedIds") ?: return
 
+        binding.rulesBanner.txtRulesText.setText(R.string.rule_tray_limits)
+
         val appContainer = requireAppContainer()
         viewModel = ViewModelProvider(
             this,

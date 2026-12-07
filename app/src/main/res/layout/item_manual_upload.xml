@@ -3,23 +3,22 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="100dp"
-    android:layout_margin="4dp"
-    android:padding="2dp">
+    android:layout_height="108dp"
+    android:layout_margin="4dp">
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardUploadSticker"
+        style="@style/Widget.Tel2What.Card"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:cardCornerRadius="8dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorButtonNormal">
+        android:layout_margin="6dp"
+        app:cardCornerRadius="12dp">
 
         <ImageView
             android:id="@+id/imgUploadSticker"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:contentDescription="@string/cd_sticker_preview"
             android:scaleType="centerCrop"
             tools:src="@android:drawable/ic_menu_gallery" />
 
@@ -27,7 +26,7 @@
             android:id="@+id/layoutProcessing"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#88000000"
+            android:background="@color/scrim_overlay"
             android:gravity="center"
             android:orientation="vertical"
             android:visibility="gone">
@@ -40,25 +39,26 @@
 
         <ImageView
             android:id="@+id/imgSuccess"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_gravity="center"
-            android:background="@drawable/bg_rounded_input"
-            android:backgroundTint="@color/white"
+            android:contentDescription="@string/cd_selected_badge"
             android:elevation="2dp"
-            android:src="@android:drawable/checkbox_on_background"
-            app:tint="?attr/colorPrimaryVariant"
-            android:visibility="gone" />
+            android:src="@drawable/ic_check_circle"
+            android:visibility="gone"
+            app:tint="?attr/colorPrimary" />
 
     </com.google.android.material.card.MaterialCardView>
 
     <ImageView
         android:id="@+id/btnRemove"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="top|end"
         android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@android:drawable/ic_menu_close_clear_cancel"
+        android:contentDescription="@string/cd_remove_sticker"
+        android:padding="12dp"
+        android:src="@drawable/ic_close"
         app:tint="?attr/colorError" />
 
 </FrameLayout>

@@ -22,11 +22,8 @@
 
             <ImageView
                 android:id="@+id/btnBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                style="@style/Widget.Tel2What.ToolbarBackButton"
                 android:layout_gravity="start"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:padding="8dp"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="?attr/colorOnSurface" />
 
@@ -39,15 +36,16 @@
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSkip"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"
                 android:layout_marginEnd="8dp"
-                android:text="Skip"
-                android:textColor="?attr/android:textColorSecondary"
+                android:minHeight="48dp"
+                android:text="@string/action_skip"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textStyle="bold" />
 
         </androidx.appcompat.widget.Toolbar>
@@ -57,8 +55,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:paddingBottom="100dp"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/bottomActions"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout">
 
         <LinearLayout
@@ -68,11 +65,10 @@
             android:orientation="vertical"
             android:padding="24dp">
 
-            <!-- Selected Tray Icon Preview -->
             <FrameLayout
                 android:layout_width="160dp"
                 android:layout_height="160dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="8dp"
                 android:background="@drawable/bg_rounded_input"
                 android:padding="24dp">
 
@@ -80,36 +76,42 @@
                     android:id="@+id/imgTrayPreview"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:contentDescription="@string/cd_pack_icon"
                     android:scaleType="fitCenter"
-                    android:src="@android:drawable/ic_menu_gallery" />
+                    tools:src="@android:drawable/ic_menu_gallery" />
             </FrameLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="16dp"
                 android:text="This icon will identify your pack in WhatsApp"
                 android:textAlignment="center"
-                android:textColor="?attr/android:textColorSecondary"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
-            <Button
+            <include
+                android:id="@+id/rulesBanner"
+                layout="@layout/view_rules_banner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCustomImage"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Tel2What.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="Use Custom Image"
                 android:textColor="?attr/colorOnSurface"
-                app:cornerRadius="12dp"
-                app:icon="@android:drawable/ic_menu_camera"
+                app:icon="@drawable/ic_add_photo"
                 app:iconTint="?attr/colorOnSurface" />
 
-            <!-- Horizontal list of chosen stickers -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="48dp"
+                android:layout_marginTop="32dp"
                 android:orientation="vertical">
 
                 <TextView
@@ -123,33 +125,31 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/recyclerTrayOptions"
                     android:layout_width="match_parent"
-                    android:layout_height="80dp"
-                    android:layout_marginTop="16dp"
+                    android:layout_height="84dp"
+                    android:layout_marginTop="12dp"
                     android:orientation="horizontal"
                     app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@android:layout/simple_list_item_1" />
+                    tools:listitem="@layout/item_tray_icon" />
             </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
     <LinearLayout
+        android:id="@+id/bottomActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_bottom_gradient"
         android:padding="16dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnContinue"
+            style="@style/Widget.Tel2What.PrimaryButton"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:backgroundTint="?attr/colorPrimary"
-            android:text="Continue"
-            android:textColor="@color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp" />
+            android:layout_height="wrap_content"
+            android:text="@string/action_continue"
+            android:textSize="16sp" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

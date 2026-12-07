@@ -11,15 +11,17 @@
         android:id="@+id/cardSticker"
         android:layout_width="match_parent"
         android:layout_height="100dp"
-        app:cardCornerRadius="8dp"
+        app:cardBackgroundColor="?attr/colorSurfaceVariant"
+        app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
-        app:strokeWidth="2dp"
-        app:strokeColor="@android:color/transparent">
+        app:strokeColor="@android:color/transparent"
+        app:strokeWidth="2dp">
 
         <ImageView
             android:id="@+id/imgSticker"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:contentDescription="@string/cd_sticker_preview"
             android:padding="8dp"
             android:scaleType="fitCenter"
             tools:src="@android:drawable/ic_menu_gallery" />
@@ -32,10 +34,11 @@
         android:layout_height="24dp"
         android:layout_gravity="top|end"
         android:layout_margin="8dp"
+        android:contentDescription="@string/cd_selected_badge"
         android:elevation="2dp"
         android:src="@drawable/ic_check_circle"
-        app:tint="?attr/colorPrimaryVariant"
         android:visibility="gone"
+        app:tint="?attr/colorPrimaryVariant"
         tools:visibility="visible" />
 
 </FrameLayout>
