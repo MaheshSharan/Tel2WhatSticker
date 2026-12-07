@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
@@ -41,6 +40,10 @@ class HomeFragment : Fragment() {
             simpleViewModelFactory { HomeViewModel(appContainer.repository) }
         )[HomeViewModel::class.java]
 
+        binding.rulesBanner.txtRulesText.setText(R.string.rule_pack_limits)
+        binding.emptyRecentPacks.txtEmptyTitle.setText(R.string.empty_recent_packs_title)
+        binding.emptyRecentPacks.txtEmptySubtitle.setText(R.string.empty_recent_packs_subtitle)
+
         adapter = RecentPacksAdapter { pack ->
             val bundle = Bundle().apply {
                 putString("packName", pack.identifier)
@@ -57,8 +60,26 @@ class HomeFragment : Fragment() {
         }
 
         collectWithLifecycle(viewModel.uiState) { state ->
-            if (state is HomeUiState.Error) {
-                Toast.makeText(requireContext(), state.message, Toast.LENGTH_LONG).show()
+            binding.errorBanner.cardErrorBanner.visibility = View.GONE
+            binding.skeletonRecentPacks.visibility = View.GONE
+            binding.emptyRecentPacks.stateEmptyContainer.visibility = View.GONE
+            binding.recyclerRecentPacks.visibility = View.GONE
+
+            when (state) {
+                is HomeUiState.Loading -> {
+                    binding.skeletonRecentPacks.visibility = View.VISIBLE
+                }
+                is HomeUiState.Success -> {
+                    if (state.packs.isEmpty()) {
+                        binding.emptyRecentPacks.stateEmptyContainer.visibility = View.VISIBLE
+                    } else {
+                        binding.recyclerRecentPacks.visibility = View.VISIBLE
+                    }
+                }
+                is HomeUiState.Error -> {
+                    binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+                    binding.errorBanner.txtErrorMessage.text = state.message
+                }
             }
         }
 
@@ -71,6 +92,10 @@ class HomeFragment : Fragment() {
         }
 
         binding.btnStorage.setOnClickListener {
+            findNavController().navigate(R.id.action_homeFragment_to_storageManagementFragment)
+        }
+
+        binding.btnSeeAll.setOnClickListener {
             findNavController().navigate(R.id.action_homeFragment_to_storageManagementFragment)
         }
 

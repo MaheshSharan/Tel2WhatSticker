@@ -3,24 +3,24 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="160dp"
+    style="@style/Widget.Tel2What.Card"
+    android:layout_width="156dp"
     android:layout_height="wrap_content"
-    android:layout_marginEnd="16dp"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="2dp">
+    android:layout_marginEnd="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="14dp">
 
         <ImageView
             android:id="@+id/imgTrayIcon"
             android:layout_width="72dp"
             android:layout_height="72dp"
             android:layout_gravity="center_horizontal"
-            android:background="?attr/colorButtonNormal"
+            android:background="?attr/colorSurfaceVariant"
+            android:contentDescription="@string/cd_pack_icon"
             android:scaleType="centerCrop"
             tools:src="@android:drawable/ic_menu_gallery" />
 
@@ -28,7 +28,7 @@
             android:id="@+id/txtPackName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textAlignment="center"
@@ -42,9 +42,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textAlignment="center"
-            android:textColor="?attr/android:textColorSecondary"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
-            tools:text="30 Stickers" />
+            tools:text="Animated • 2.4 MB" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

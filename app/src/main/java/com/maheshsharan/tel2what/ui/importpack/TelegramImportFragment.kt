@@ -48,6 +48,7 @@ class TelegramImportFragment : Fragment() {
         )[TelegramImportViewModel::class.java]
 
         binding.cardPreview.visibility = View.GONE
+        binding.rulesBanner.txtRulesText.setText(R.string.rule_telegram_batch)
 
         binding.btnBack.setOnClickListener {
             findNavController().navigateUp()
@@ -90,9 +91,12 @@ class TelegramImportFragment : Fragment() {
             }
         }
         binding.btnAction.setOnClickListener(fetchClickListener)
+        binding.errorBanner.btnErrorRetry.setOnClickListener(fetchClickListener)
 
         collectWithLifecycle(viewModel.importState) { state ->
             binding.progressLoading.visibility = View.GONE
+            binding.cardPreviewSkeleton.visibility = View.GONE
+            binding.errorBanner.cardErrorBanner.visibility = View.GONE
             binding.btnAction.isEnabled = true
             binding.btnAction.alpha = 1f
             binding.layoutStickerLink.error = null
@@ -107,6 +111,7 @@ class TelegramImportFragment : Fragment() {
                 is ImportState.Loading -> {
                     stopShimmer()
                     binding.cardPreview.visibility = View.GONE
+                    binding.cardPreviewSkeleton.visibility = View.VISIBLE
                     binding.btnAction.text = ""
                     binding.btnAction.isEnabled = false
                     binding.btnAction.alpha = 0.5f
@@ -173,7 +178,8 @@ class TelegramImportFragment : Fragment() {
                     stopShimmer()
                     binding.cardPreview.visibility = View.GONE
                     binding.btnAction.text = "Fetch Details"
-                    binding.layoutStickerLink.error = state.message
+                    binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+                    binding.errorBanner.txtErrorMessage.text = state.message
                     binding.btnAction.setOnClickListener(fetchClickListener)
                 }
             }

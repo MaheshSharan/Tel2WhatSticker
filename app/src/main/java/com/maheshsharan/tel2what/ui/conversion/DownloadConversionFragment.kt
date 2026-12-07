@@ -64,6 +64,9 @@ class DownloadConversionFragment : Fragment() {
         val packName = arguments?.getString("packName") ?: "Unknown"
         val packTitle = arguments?.getString("packTitle") ?: "Sticker Pack"
         binding.txtPackTitle.text = packTitle
+        binding.errorBanner.btnErrorRetry.setOnClickListener {
+            viewModel.initAndStart(packName, packTitle, forceRestart = true)
+        }
 
         viewModel.initAndStart(packName, packTitle)
 
@@ -77,13 +80,21 @@ class DownloadConversionFragment : Fragment() {
             val percent = (batchCompleted * 100) / batchTotal
             binding.txtPercent.text = "$percent%"
 
+            if (progress.isError) {
+                binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
+                binding.errorBanner.txtErrorMessage.text =
+                    progress.errorMessage.ifBlank { "Conversion failed. Please try again." }
+            } else {
+                binding.errorBanner.cardErrorBanner.visibility = View.GONE
+            }
+
             binding.txtEtaSpeed.text = when {
-                progress.isError -> progress.errorMessage.ifBlank { "Conversion failed. Please try again." }
+                progress.isError -> "Conversion paused"
                 progress.isStopped -> "Conversion stopped by user"
                 progress.isBatchFinished -> if (progress.isAllFinished) {
-                    "All stickers downloaded"
+                    "All stickers downloaded (${progress.readyCount} ready)"
                 } else {
-                    "Batch ready. Continue or download more."
+                    "Batch ready (${progress.readyCount} ready). Continue or download more."
                 }
                 progress.batchCompleted == 0 && progress.batchTotal > 0 -> "Starting conversion..."
                 else -> "${formatSpeed(progress.speedStickersPerSec)} • ETA ${formatEta(progress.etaSeconds)}"
@@ -104,6 +115,9 @@ class DownloadConversionFragment : Fragment() {
         }
 
         collectWithLifecycle(viewModel.stickers) { list ->
+            val showSkeleton = list.isEmpty() && !viewModel.progressData.value.isError
+            binding.skeletonGrid.skeletonStickerGrid.visibility = if (showSkeleton) View.VISIBLE else View.GONE
+            binding.recyclerStickers.visibility = if (showSkeleton) View.GONE else View.VISIBLE
             adapter?.submitList(list)
         }
 

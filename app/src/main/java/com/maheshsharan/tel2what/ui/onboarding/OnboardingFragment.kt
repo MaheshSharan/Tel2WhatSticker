@@ -2,9 +2,11 @@ package com.maheshsharan.tel2what.ui.onboarding
 
 import android.content.Context
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.viewpager2.widget.ViewPager2
@@ -54,13 +56,30 @@ class OnboardingFragment : Fragment() {
     }
 
     private fun updateUI(position: Int) {
+        val dots = listOf(binding.dot0, binding.dot1, binding.dot2)
+        val activeColor = ContextCompat.getColor(requireContext(), R.color.primary)
+        val typedValue = TypedValue()
+        requireContext().theme.resolveAttribute(com.google.android.material.R.attr.colorOutline, typedValue, true)
+        val inactiveColor = typedValue.data
+        val density = resources.displayMetrics.density
+
+        dots.forEachIndexed { index, dot ->
+            val isActive = index == position
+            dot.layoutParams = dot.layoutParams.apply {
+                width = ((if (isActive) 24 else 8) * density).toInt()
+            }
+            dot.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                if (isActive) activeColor else inactiveColor
+            )
+        }
+
         when (position) {
             0, 1 -> {
-                binding.btnNext.text = "Next"
+                binding.btnNext.setText(R.string.action_next)
                 binding.btnSkip.visibility = View.VISIBLE
             }
             2 -> {
-                binding.btnNext.text = "Get Started"
+                binding.btnNext.setText(R.string.action_get_started)
                 binding.btnSkip.visibility = View.GONE
             }
         }

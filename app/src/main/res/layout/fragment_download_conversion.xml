@@ -23,16 +23,12 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <ImageView
                     android:id="@+id/btnBack"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_gravity="center_vertical"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="8dp"
+                    style="@style/Widget.Tel2What.ToolbarBackButton"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -40,11 +36,13 @@
                     android:id="@+id/txtPackTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cool Cats Pack"
+                    android:layout_marginStart="8dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     android:textStyle="bold"
-                    android:layout_marginStart="8dp" />
+                    tools:text="Cool Cats Pack" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -71,7 +69,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Downloading &amp; Converting..."
+                    android:text="Downloading &amp; Converting"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -81,43 +79,57 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Estimating time remaining..."
-                    android:textColor="?attr/android:textColorSecondary"
-                    android:textSize="12sp" />
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp"
+                    tools:text="Speed 2.4 st/s • ETA 00:12" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/txtPercent"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="16%"
                 android:textColor="?attr/colorPrimaryVariant"
                 android:textSize="18sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                tools:text="16%" />
         </LinearLayout>
 
-        <!-- Progress Bar -->
         <ProgressBar
             android:id="@+id/progressBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="12dp"
             android:layout_marginTop="12dp"
-            android:progress="16"
-            android:progressDrawable="@drawable/bg_progress_bar" />
+            android:progressDrawable="@drawable/bg_progress_bar"
+            tools:progress="16" />
 
         <TextView
             android:id="@+id/txtOverallProgress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="30 / 180 (2 mins remaining)"
             android:textAlignment="viewEnd"
             android:textColor="?attr/colorPrimaryVariant"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="Overall: 30 / 180" />
 
+        <include
+            android:id="@+id/errorBanner"
+            layout="@layout/view_state_error_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
     </LinearLayout>
+
+    <include
+        android:id="@+id/skeletonGrid"
+        layout="@layout/view_skeleton_sticker_grid"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@+id/bottomActions"
+        app:layout_constraintTop_toBottomOf="@id/progressSection" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerStickers"
@@ -129,9 +141,8 @@
         app:layout_constraintBottom_toTopOf="@+id/bottomActions"
         app:layout_constraintTop_toBottomOf="@id/progressSection"
         app:spanCount="3"
-        tools:listitem="@android:layout/simple_list_item_1" />
+        tools:listitem="@layout/item_download_sticker" />
 
-    <!-- Sticky Bottom Actions -->
     <LinearLayout
         android:id="@+id/bottomActions"
         android:layout_width="match_parent"
@@ -144,54 +155,53 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDownloadMore"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Tel2What.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="50dp"
                 android:layout_weight="1"
                 android:text="Download 30 More"
                 android:textColor="?attr/colorOnSurface"
-                app:cornerRadius="12dp"
                 app:icon="@android:drawable/stat_sys_download"
                 app:iconGravity="textStart"
                 app:iconTint="?attr/colorOnSurface" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStop"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="56dp"
+                style="@style/Widget.Tel2What.OutlinedButton"
+                android:layout_width="wrap_content"
                 android:layout_height="50dp"
                 android:layout_marginStart="8dp"
+                android:contentDescription="@string/action_stop"
+                android:text="@string/action_stop"
+                android:textColor="?attr/colorError"
                 android:visibility="gone"
-                app:cornerRadius="12dp"
-                app:icon="@android:drawable/ic_media_pause"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconTint="@android:color/white" />
+                app:icon="@drawable/ic_close"
+                app:iconTint="?attr/colorError"
+                app:strokeColor="?attr/colorError"
+                tools:visibility="visible" />
         </LinearLayout>
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnContinue"
+            style="@style/Widget.Tel2What.PrimaryButton"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:backgroundTint="?attr/colorPrimary"
+            android:layout_height="wrap_content"
+            android:enabled="false"
             android:text="Continue to Selection"
-            android:textColor="@color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="12dp" />
+            android:textSize="16sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Minimum 4 stickers required to continue"
+            android:layout_marginTop="6dp"
             android:gravity="center"
-            android:textColor="?attr/android:textColorSecondary"
+            android:text="Minimum 3 ready stickers required to continue"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
     </LinearLayout>
 
