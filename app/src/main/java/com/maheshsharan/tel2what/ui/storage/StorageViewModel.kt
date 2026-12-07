@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.math.RoundingMode
-import java.text.DecimalFormat
 
 data class PackStorageInfo(
     val pack: StickerPackEntity,
@@ -24,8 +22,10 @@ data class PackStorageInfo(
 
 class StorageViewModel(
     private val repository: StickerRepository,
-    private val context: Context
+    context: Context
 ) : ViewModel() {
+
+    private val appContext = context.applicationContext
 
     private val _storageInfo = MutableStateFlow<List<PackStorageInfo>>(emptyList())
     val storageInfo: StateFlow<List<PackStorageInfo>> = _storageInfo.asStateFlow()
@@ -33,77 +33,75 @@ class StorageViewModel(
     private val _totalUsageBytes = MutableStateFlow(0L)
     val totalUsageBytes: StateFlow<Long> = _totalUsageBytes.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     fun loadStorageData() {
         viewModelScope.launch {
-            val packs = repository.getAllPacksSync()
-            val packInfos = mutableListOf<PackStorageInfo>()
-            var totalBytes = 0L
+            _isLoading.value = true
+            val (packInfos, totalBytes) = withContext(Dispatchers.IO) {
+                val packs = repository.getAllPacksSync()
+                val infos = mutableListOf<PackStorageInfo>()
+                var total = 0L
 
-            for (pack in packs) {
-                val packDir = File(pack.trayImageFile).parentFile
-                val bytes = getFolderSize(packDir)
-                val stickers = repository.getStickersForPackSync(pack.identifier)
-                packInfos.add(PackStorageInfo(pack, stickers.size, bytes))
-                totalBytes += bytes
+                for (pack in packs) {
+                    val packDir = File(appContext.filesDir, "packs/${pack.identifier}")
+                    val bytes = getFolderSize(packDir)
+                    val stickers = repository.getStickersForPackSync(pack.identifier)
+                    infos.add(PackStorageInfo(pack, stickers.size, bytes))
+                    total += bytes
+                }
+                infos to total
             }
-
             _storageInfo.value = packInfos
             _totalUsageBytes.value = totalBytes
+            _isLoading.value = false
         }
     }
 
     private fun getFolderSize(folder: File?): Long {
-        if (folder == null || !folder.exists()) return 0
+        if (folder == null || !folder.exists()) return 0L
         var length = 0L
-        val files = folder.listFiles() ?: return 0
+        val files = folder.listFiles() ?: return 0L
         for (file in files) {
-            if (file.isFile) {
-                length += file.length()
-            } else {
-                length += getFolderSize(file)
-            }
+            length += if (file.isFile) file.length() else getFolderSize(file)
         }
         return length
     }
 
     fun clearPackCache(packId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val packCacheDir = File(context.cacheDir, "telegram/$packId")
-            packCacheDir.deleteRecursively()
-            withContext(Dispatchers.Main) {
-                loadStorageData()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                File(appContext.cacheDir, "telegram/$packId").deleteRecursively()
             }
+            loadStorageData()
         }
     }
 
     fun deletePack(packId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val pack = repository.getPackById(packId)
-            if (pack != null) {
-                val packDir = File(pack.trayImageFile).parentFile
-                packDir?.deleteRecursively()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                File(appContext.filesDir, "packs/$packId").deleteRecursively()
+                File(appContext.cacheDir, "telegram/$packId").deleteRecursively()
                 repository.deletePack(packId)
                 repository.deleteStickersForPack(packId)
             }
-            withContext(Dispatchers.Main) {
-                loadStorageData()
-            }
+            loadStorageData()
         }
     }
 
     fun deleteAll() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val packsDir = File(context.filesDir, "packs")
-            packsDir.deleteRecursively()
-            
-            val packs = repository.getAllPacksSync()
-            packs.forEach { pack ->
-                repository.deletePack(pack.identifier)
-                repository.deleteStickersForPack(pack.identifier)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                File(appContext.filesDir, "packs").deleteRecursively()
+                File(appContext.cacheDir, "telegram").deleteRecursively()
+                val packs = repository.getAllPacksSync()
+                packs.forEach { pack ->
+                    repository.deletePack(pack.identifier)
+                    repository.deleteStickersForPack(pack.identifier)
+                }
             }
-            withContext(Dispatchers.Main) {
-                loadStorageData()
-            }
+            loadStorageData()
         }
     }
 }
@@ -119,13 +117,4 @@ class StorageViewModelFactory(
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
-}
-
-fun formatFileSize(sizeBytes: Long): String {
-    if (sizeBytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    val digitGroups = (Math.log10(sizeBytes.toDouble()) / Math.log10(1024.0)).toInt()
-    val dec = DecimalFormat("#,##0.#")
-    dec.roundingMode = RoundingMode.CEILING
-    return dec.format(sizeBytes / Math.pow(1024.0, digitGroups.toDouble())) + " " + units[digitGroups]
 }

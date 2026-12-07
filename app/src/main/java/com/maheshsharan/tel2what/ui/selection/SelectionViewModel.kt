@@ -41,7 +41,13 @@ class SelectionViewModel(private val repository: StickerRepository) : ViewModel(
     private val _events = MutableSharedFlow<SelectionEvent>()
     val events: SharedFlow<SelectionEvent> = _events.asSharedFlow()
 
-    fun loadStickers(packId: String) {
+    private var loadedPackId: String? = null
+
+    fun loadStickers(packId: String, forceReload: Boolean = false) {
+        if (!forceReload && loadedPackId == packId && _stickers.value.isNotEmpty()) {
+            return
+        }
+        loadedPackId = packId
         Log.i(TAG, "SelectionVM:loadStickers packId=$packId")
         viewModelScope.launch {
             val dbStickers = repository.getStickersForPackSync(packId)

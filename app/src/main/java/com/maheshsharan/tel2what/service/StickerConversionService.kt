@@ -19,6 +19,9 @@ class StickerConversionService : Service() {
         private const val CHANNEL_ID = "sticker_conversion_channel"
         private const val NOTIFICATION_ID = 1001
         
+        @Volatile
+        private var isRunning = false
+
         fun start(context: Context, packTitle: String) {
             val intent = Intent(context, StickerConversionService::class.java).apply {
                 putExtra("packTitle", packTitle)
@@ -31,18 +34,43 @@ class StickerConversionService : Service() {
         }
 
         fun updateProgress(context: Context, completed: Int, total: Int, packTitle: String) {
-            val intent = Intent(context, StickerConversionService::class.java).apply {
-                action = "ACTION_UPDATE_PROGRESS"
-                putExtra("completed", completed)
-                putExtra("total", total)
-                putExtra("packTitle", packTitle)
-            }
-            context.startService(intent)
+            if (!isRunning) return
+            val notification = buildProgressNotification(context, packTitle, completed, total)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.notify(NOTIFICATION_ID, notification)
         }
 
         fun stop(context: Context) {
+            isRunning = false
             val intent = Intent(context, StickerConversionService::class.java)
             context.stopService(intent)
+        }
+
+        private fun buildProgressNotification(
+            context: Context,
+            packTitle: String,
+            completed: Int,
+            total: Int
+        ): Notification {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            return NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle("Converting $packTitle")
+                .setContentText("Progress: $completed / $total completed")
+                .setSmallIcon(R.drawable.ic_splash_logo)
+                .setContentIntent(pendingIntent)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setProgress(total, completed, total <= 0)
+                .build()
         }
     }
 
@@ -52,16 +80,16 @@ class StickerConversionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        isRunning = true
         val packTitle = intent?.getStringExtra("packTitle") ?: "Stickers"
-        if (intent?.action == "ACTION_UPDATE_PROGRESS") {
-            val completed = intent.getIntExtra("completed", 0)
-            val total = intent.getIntExtra("total", 0)
-            updateNotification(packTitle, completed, total)
-        } else {
-            val notification = createNotification(packTitle)
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        val notification = createNotification(packTitle)
+        startForeground(NOTIFICATION_ID, notification)
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -7,12 +7,18 @@ import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
 import com.maheshsharan.tel2what.utils.ImageProcessor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
+
+sealed class TrayIconEvent {
+    object NavigateToExport : TrayIconEvent()
+}
 
 class TrayIconViewModel(private val repository: StickerRepository) : ViewModel() {
 
@@ -22,20 +28,27 @@ class TrayIconViewModel(private val repository: StickerRepository) : ViewModel()
     private val _selectedIconPath = MutableStateFlow<String?>(null)
     val selectedIconPath: StateFlow<String?> = _selectedIconPath.asStateFlow()
 
-    private val _isSaved = MutableStateFlow(false)
-    val isSaved: StateFlow<Boolean> = _isSaved.asStateFlow()
+    private val _events = MutableSharedFlow<TrayIconEvent>()
+    val events: SharedFlow<TrayIconEvent> = _events.asSharedFlow()
 
     private var currentPackName = ""
+    private var loadedSelectionKey = ""
 
     fun loadSelectedStickers(packName: String, selectedIds: LongArray) {
+        val key = "$packName:${selectedIds.joinToString(",")}"
+        if (key == loadedSelectionKey && _stickers.value.isNotEmpty()) {
+            return
+        }
+        loadedSelectionKey = key
         currentPackName = packName
+
         viewModelScope.launch {
             val allStickers = repository.getStickersForPackSync(packName)
-            val filtered = allStickers.filter { selectedIds.contains(it.id) }
+            val idSet = selectedIds.toSet()
+            val filtered = allStickers.filter { it.id in idSet }
             _stickers.value = filtered
-            
-            // Default to the first selected sticker if available
-            if (filtered.isNotEmpty()) {
+
+            if (filtered.isNotEmpty() && _selectedIconPath.value == null) {
                 selectIcon(filtered.first().imageFile)
             }
         }
@@ -48,7 +61,7 @@ class TrayIconViewModel(private val repository: StickerRepository) : ViewModel()
     fun saveTrayIconAndContinue() {
         val selectedPath = _selectedIconPath.value
         if (selectedPath.isNullOrEmpty()) {
-            _isSaved.value = true // Nothing to do, skip
+            viewModelScope.launch { _events.emit(TrayIconEvent.NavigateToExport) }
             return
         }
 
@@ -57,9 +70,6 @@ class TrayIconViewModel(private val repository: StickerRepository) : ViewModel()
             if (file.exists()) {
                 val packDir = file.parentFile
                 val finalTrayFile = File(packDir, "tray.webp")
-                
-                // If it's the exact same file, we shouldn't overwrite it directly during process,
-                // but processTrayIcon handles creating a new file.
                 ImageProcessor.processTrayIcon(file, finalTrayFile)
 
                 val pack = repository.getPackById(currentPackName)
@@ -67,10 +77,7 @@ class TrayIconViewModel(private val repository: StickerRepository) : ViewModel()
                     repository.updatePack(pack.copy(trayImageFile = finalTrayFile.absolutePath))
                 }
             }
-            
-            withContext(Dispatchers.Main) {
-                _isSaved.value = true
-            }
+            _events.emit(TrayIconEvent.NavigateToExport)
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
+import com.maheshsharan.tel2what.data.network.model.previewFileId
 import com.maheshsharan.tel2what.data.repository.StickerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,7 +14,10 @@ import kotlinx.coroutines.launch
 sealed class ImportState {
     object Idle : ImportState()
     object Loading : ImportState()
-    data class Success(val stickerSet: TelegramStickerSet) : ImportState()
+    data class Success(
+        val stickerSet: TelegramStickerSet,
+        val previewUrl: String? = null
+    ) : ImportState()
     data class AlreadyDownloaded(
         val packId: String,
         val packTitle: String,
@@ -28,19 +32,6 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
     private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
 
-    fun resolveTelegramFileUrl(fileId: String): androidx.lifecycle.LiveData<String?> {
-        val liveData = androidx.lifecycle.MutableLiveData<String?>()
-        viewModelScope.launch {
-            val path = repository.fetchFilePath(fileId)
-            if (path != null) {
-                liveData.value = repository.getDownloadUrl(path)
-            } else {
-                liveData.value = null
-            }
-        }
-        return liveData
-    }
-
     fun fetchPackMetadata(url: String) {
         val packName = extractPackName(url)
         if (packName == null) {
@@ -51,7 +42,6 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
         _importState.value = ImportState.Loading
 
         viewModelScope.launch {
-            // CACHE CHECK: Query the DB to prevent re-downloads
             val existingPack = repository.getPackById(packName)
             if (existingPack != null) {
                 val packSize = repository.getStickersForPackSync(packName).size
@@ -67,11 +57,20 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
             val result = repository.fetchTelegramPackMetadata(packName)
             if (result.isSuccess) {
                 val stickerSet = result.getOrNull()
-                // Ignore empty packs
                 if (stickerSet == null || stickerSet.stickers.isEmpty()) {
                     _importState.value = ImportState.Error("This sticker pack is empty. It has 0 stickers.")
                 } else {
                     _importState.value = ImportState.Success(stickerSet)
+                    val targetFileId = stickerSet.previewFileId
+                    if (!targetFileId.isNullOrBlank()) {
+                        val path = repository.fetchFilePath(targetFileId)
+                        if (path != null) {
+                            val current = _importState.value
+                            if (current is ImportState.Success && current.stickerSet.name == stickerSet.name) {
+                                _importState.value = current.copy(previewUrl = repository.getDownloadUrl(path))
+                            }
+                        }
+                    }
                 }
             } else {
                 val errorMsg = result.exceptionOrNull()?.message ?: "Failed to fetch pack. Unknown error."
@@ -84,27 +83,16 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
         val trimmedUrl = url.trim()
         val prefix1 = "https://t.me/addstickers/"
         val prefix2 = "t.me/addstickers/"
-        
-        var packName: String
-        
-        if (trimmedUrl.startsWith(prefix1)) {
-            packName = trimmedUrl.removePrefix(prefix1)
-        } else if (trimmedUrl.startsWith(prefix2)) {
-            packName = trimmedUrl.removePrefix(prefix2)
-        } else {
-            // Also allow them to just paste the raw pack name (e.g. "AnimalPack") 
-            // if it doesn't contain slashes or spaces.
-            if (!trimmedUrl.contains("/") && !trimmedUrl.contains(" ")) {
-                packName = trimmedUrl
-            } else {
-                return null
-            }
+
+        var packName = when {
+            trimmedUrl.startsWith(prefix1) -> trimmedUrl.removePrefix(prefix1)
+            trimmedUrl.startsWith(prefix2) -> trimmedUrl.removePrefix(prefix2)
+            !trimmedUrl.contains("/") && !trimmedUrl.contains(" ") && trimmedUrl.isNotBlank() -> trimmedUrl
+            else -> return null
         }
-        
-        // Remove trailing slash if accidentally added
+
         packName = packName.removeSuffix("/")
-        
-        return packName
+        return packName.takeIf { it.isNotBlank() }
     }
 }
 

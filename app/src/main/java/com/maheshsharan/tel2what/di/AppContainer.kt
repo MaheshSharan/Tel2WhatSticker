@@ -6,6 +6,7 @@ import com.maheshsharan.tel2what.data.network.FileDownloader
 import com.maheshsharan.tel2what.data.network.TelegramBotApi
 import com.maheshsharan.tel2what.data.repository.StickerRepository
 import com.maheshsharan.tel2what.engine.StickerConversionEngine
+import com.maheshsharan.tel2what.service.ConversionManager
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -49,5 +50,9 @@ class AppContainer(context: Context) {
 
     val conversionEngine: StickerConversionEngine by lazy {
         StickerConversionEngine(appContext)
+    }
+
+    val conversionManager: ConversionManager by lazy {
+        ConversionManager(appContext, repository, conversionEngine)
     }
 }
