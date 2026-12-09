@@ -1,78 +1,72 @@
 package com.maheshsharan.tel2what.engine.frame
 
-import android.util.Log
-
-/**
- * Manipulates the flow of time by decimating excess frames.
- */
+/** Frame-rate and timing helpers. Durations always add up to the original playback time. */
 object FrameTimingAdjuster {
 
-    private const val TAG = "Tel2What:FrameAdjuster"
-    private const val MIN_FRAME_DURATION_MS = 8 // WhatsApp minimum frame duration requirement
+    private const val MAX_TOTAL_MS = 10_000 // WhatsApp's limit for one animated sticker
+    private const val MIN_FRAME_MS = 10 // shortest delay every WebP player honours
 
     /**
-     * Decimates a sequence of frames by a specified target FPS drop, 
-     * accumulating duration timings forward natively into the retained frames.
+     * Keeps about [targetFps]/[currentFps] of the frames. A dropped frame's time is added to the
+     * frame shown before it, so playback speed is unchanged. Bitmaps are shared, never copied or recycled.
      */
-    fun decimateFps(
-        originalFrames: List<FrameData>,
-        currentFps: Int,
-        targetFps: Int
-    ): List<FrameData> {
-        if (targetFps >= currentFps || originalFrames.isEmpty()) return originalFrames
-
-        val scaleFactor = currentFps.toFloat() / targetFps
+    fun decimateFps(frames: List<FrameData>, currentFps: Int, targetFps: Int): List<FrameData> {
+        if (targetFps >= currentFps || frames.isEmpty()) return frames
+        val keepRatio = targetFps.toFloat() / currentFps
         val result = mutableListOf<FrameData>()
-
-        var accumulatedDurationMs = 0
-        var skipCounter = 0f
-        var globalDurationMs = 0
-
-        for (i in originalFrames.indices) {
-            val frame = originalFrames[i]
-            
-            skipCounter += (1f / scaleFactor)
-
-            if (skipCounter >= 1f) {
-                var newDuration = frame.durationMs + accumulatedDurationMs
-
-                if (newDuration < MIN_FRAME_DURATION_MS) newDuration = MIN_FRAME_DURATION_MS
-
-                // HARD CONSTRAINT: Global animation duration absolutely cannot exceed 10.000 seconds
-                if (globalDurationMs + newDuration > 10000) {
-                    newDuration = 10000 - globalDurationMs
-                    if (newDuration > 0) {
-                        result.add(FrameData(frame.bitmap, newDuration))
-                    }
-                    Log.w(TAG, "Capped animation structurally at exact 10000ms limit.")
-                    break
-                }
-                
-                result.add(FrameData(frame.bitmap, newDuration))
-                globalDurationMs += newDuration
-                accumulatedDurationMs = 0
-                skipCounter -= 1f
+        var credit = 1f - keepRatio // keep the first frame, then evenly spaced ones
+        for (frame in frames) {
+            credit += keepRatio
+            if (credit >= 1f || result.isEmpty()) {
+                if (credit >= 1f) credit -= 1f
+                result += frame
             } else {
-                // Drop this frame index, BUT absorb its native duration delay
-                accumulatedDurationMs += frame.durationMs
-                
-                // Track global progression even on dropped frames, so the overall animation timeframe never deviates
-                // Wait. We are carrying it forward so it adds to global when accepted.
+                val last = result.removeAt(result.lastIndex)
+                result += last.copy(durationMs = last.durationMs + frame.durationMs)
             }
-            
-            // Note: We DO NOT recycle the dropped bitmaps here because they are often 
-            // pointers pointing to the master Array reference. Recycling is controlled
-            // by the top level Engine orchestrator at the very end of the JNI encoder loop.
         }
+        return capTotal(result)
+    }
 
-        if (accumulatedDurationMs > 0 && result.isNotEmpty() && globalDurationMs < 10000) {
-            val lastIdx = result.lastIndex
-            val last = result[lastIdx]
-            val extra = minOf(accumulatedDurationMs, 10000 - globalDurationMs)
-            result[lastIdx] = last.copy(durationMs = last.durationMs + extra)
+    /**
+     * Picks the source frame on screen at each tick of a [targetFps] clock and gives each picked
+     * frame the time until the next pick. Keeps real-time playback speed for any source frame rate.
+     */
+    fun selectPresentationTimes(ptsUs: List<Long>, targetFps: Int, totalUs: Long): List<Pair<Long, Int>> {
+        if (ptsUs.isEmpty() || targetFps <= 0) return emptyList()
+        val sorted = ptsUs.sorted()
+        val start = sorted.first()
+        val end = start + totalUs
+        val intervalUs = 1_000_000.0 / targetFps
+        val picks = mutableListOf<Long>()
+        var cursor = 0
+        var tick = 0
+        while (picks.isEmpty() || start + (tick * intervalUs).toLong() < end) {
+            val t = start + (tick * intervalUs).toLong()
+            while (cursor + 1 < sorted.size && sorted[cursor + 1] <= t) cursor++
+            if (picks.lastOrNull() != sorted[cursor]) picks += sorted[cursor]
+            tick++
         }
+        return picks.mapIndexed { i, pts ->
+            val next = when {
+                i + 1 < picks.size -> picks[i + 1]
+                end > pts -> end
+                else -> pts + intervalUs.toLong()
+            }
+            pts to ((next - pts) / 1000).toInt().coerceAtLeast(MIN_FRAME_MS)
+        }
+    }
 
-        Log.i(TAG, "Decimated frames from ${originalFrames.size} (@${currentFps}fps) down to ${result.size} (@${targetFps}fps)")
+    /** Enforces the minimum frame delay and trims the animation to WhatsApp's 10 s limit. */
+    private fun capTotal(frames: List<FrameData>): List<FrameData> {
+        val result = mutableListOf<FrameData>()
+        var total = 0
+        for (frame in frames) {
+            val duration = minOf(frame.durationMs.coerceAtLeast(MIN_FRAME_MS), MAX_TOTAL_MS - total)
+            if (duration <= 0) break
+            result += frame.copy(durationMs = duration)
+            total += duration
+        }
         return result
     }
 }

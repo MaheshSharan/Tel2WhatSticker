@@ -20,18 +20,11 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <ImageView
-                android:id="@+id/btnBack"
-                style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:layout_gravity="start"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorOnSurface" />
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="Storage"
+                android:layout_gravity="start"
+                android:text="@string/nav_packs"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -61,7 +54,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:alpha="0.85"
-                android:text="Total Space Used"
+                android:text="@string/storage_total_label"
                 android:textColor="?attr/colorOnPrimary"
                 android:textSize="14sp" />
 
@@ -89,7 +82,7 @@
                     android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:minHeight="48dp"
-                    android:text="Clear Cache"
+                    android:text="@string/storage_clear_cache"
                     android:textColor="?attr/colorOnPrimary"
                     app:cornerRadius="12dp"
                     app:strokeColor="?attr/colorOnPrimary" />
@@ -102,7 +95,7 @@
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:minHeight="48dp"
-                    android:text="Delete All"
+                    android:text="@string/storage_delete_all"
                     android:textColor="?attr/colorOnPrimary"
                     app:cornerRadius="12dp"
                     app:strokeColor="?attr/colorOnPrimary" />
@@ -116,22 +109,39 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
         android:layout_marginTop="24dp"
-        android:text="Your Packs"
+        android:text="@string/storage_your_packs"
         android:textColor="?attr/colorOnSurface"
         android:textSize="18sp"
         android:textStyle="bold"
         app:layout_constraintTop_toBottomOf="@id/cardSummary" />
 
-    <include
+    <LinearLayout
         android:id="@+id/skeletonStorage"
-        layout="@layout/view_skeleton_sticker_grid"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginHorizontal="12dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/txtYourPacksLabel" />
+        app:layout_constraintTop_toBottomOf="@id/txtYourPacksLabel">
+
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="12dp" />
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="12dp" />
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="12dp" />
+        <com.maheshsharan.tel2what.ui.custom.ShimmerView
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="12dp" />
+    </LinearLayout>
 
     <include
         android:id="@+id/emptyStorage"

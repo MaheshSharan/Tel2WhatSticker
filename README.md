@@ -11,13 +11,15 @@
 ## Key Features
 
 - **Telegram Import**: Paste a sticker pack link and download all stickers
-- **Animated Support**: TGS (Lottie) and WebM video stickers fully supported
+- **Animated Support**: TGS (Lottie) and WebM video stickers, smooth 20 fps with quality-first compression
 - **Native Performance**: libwebp JNI bridge for fast WebP encoding (~2-3s per animated sticker)
 - **Fully Offline**: All processing on-device after initial download
 - **WhatsApp Ready**: Auto-validates size, format, and dimensions for WhatsApp
 - **Privacy First**: No ads, no analytics, no data collection, no tracking
 - **Batch Processing**: Convert up to 30 stickers at once
-- **Manual Upload**: Import your own images and GIFs
+- **Manual Upload**: Turn your own photos, GIFs and animated WebPs into a pack (photo picker, no storage permission)
+- **Share to import**: Share a t.me/addstickers link from Telegram straight into the app
+- **Transparent video stickers**: WebM alpha is preserved
 
 ## Quick Start
 

@@ -40,18 +40,18 @@ class OnboardingPageFragment : Fragment() {
         when (arguments?.getInt(ARG_POSITION) ?: 0) {
             0 -> {
                 binding.imgIllustration.setImageResource(R.drawable.onboarding1)
-                binding.txtTitle.text = "Import Made Easy"
-                binding.txtDescription.text = "Simply paste any Telegram sticker pack link and import your favorite stickers in seconds"
+                binding.txtTitle.setText(R.string.onboarding_title_1)
+                binding.txtDescription.setText(R.string.onboarding_body_1)
             }
             1 -> {
                 binding.imgIllustration.setImageResource(R.drawable.onboarding2)
-                binding.txtTitle.text = "Fast & Offline"
-                binding.txtDescription.text = "All processing happens on your device. No internet required after download. Your privacy matters"
+                binding.txtTitle.setText(R.string.onboarding_title_2)
+                binding.txtDescription.setText(R.string.onboarding_body_2)
             }
             2 -> {
                 binding.imgIllustration.setImageResource(R.drawable.onboarding3)
-                binding.txtTitle.text = "WhatsApp Ready"
-                binding.txtDescription.text = "Select up to 30 stickers, customize your pack, and export directly to WhatsApp with one tap"
+                binding.txtTitle.setText(R.string.onboarding_title_3)
+                binding.txtDescription.setText(R.string.onboarding_body_3)
             }
         }
     }

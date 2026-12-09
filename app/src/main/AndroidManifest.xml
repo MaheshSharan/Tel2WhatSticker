@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,11 +14,16 @@
 
     <application
         android:name=".Tel2WhatApplication"
-        android:allowBackup="true"
-        android:icon="@drawable/ic_splash_logo"
-        android:roundIcon="@drawable/ic_splash_logo"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
+        android:supportsRtl="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Tel2What"
-        android:label="Tel2What">
+        android:label="@string/app_name"
+        android:enableOnBackInvokedCallback="true"
+        tools:targetApi="33">
 
         <service
             android:name=".service.StickerConversionService"
@@ -35,11 +41,31 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Tel2What.Starting"
+            android:windowSoftInputMode="adjustResize">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- "Share" a pack link from Telegram straight into the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!-- Offer the app when a t.me/addstickers link is opened (not our domain, so no autoVerify). -->
+            <intent-filter tools:ignore="AppLinkUrlError,AppLinkWarning">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="t.me" />
+                <data android:host="telegram.me" />
+                <data android:pathPrefix="/addstickers/" />
             </intent-filter>
 
         </activity>

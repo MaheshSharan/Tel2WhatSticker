@@ -1,16 +1,29 @@
 package com.maheshsharan.tel2what.ui.custom
 
 import android.animation.ValueAnimator
-import android.graphics.*
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
 import android.view.animation.LinearInterpolator
 
+/** Skeleton-loading sweep. The gradient is built once per size and only moved each frame. */
 class ShimmerDrawable : Drawable(), Animatable {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shaderMatrix = Matrix()
     private var shimmerOffset = 0f
-    private val animator: ValueAnimator = ValueAnimator.ofFloat(-1f, 2f).apply {
+    private var baseColor = Color.LTGRAY
+    private var highlightColor = Color.WHITE
+
+    private val animator = ValueAnimator.ofFloat(-1f, 2f).apply {
         duration = 1200
         interpolator = LinearInterpolator()
         repeatCount = ValueAnimator.INFINITE
@@ -20,32 +33,37 @@ class ShimmerDrawable : Drawable(), Animatable {
         }
     }
 
-    private var baseColor = Color.parseColor("#1C1C1C")
-    private var highlightColor = Color.parseColor("#2D2D2D")
-
     fun setColors(base: Int, highlight: Int) {
         baseColor = base
         highlightColor = highlight
+        buildShader()
         invalidateSelf()
     }
 
+    override fun onBoundsChange(bounds: Rect) {
+        super.onBoundsChange(bounds)
+        buildShader()
+    }
+
+    private fun buildShader() {
+        val width = bounds.width() * 0.4f
+        paint.shader = if (width > 0f) {
+            LinearGradient(
+                0f, 0f, width, 0f,
+                intArrayOf(baseColor, highlightColor, baseColor), floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        } else {
+            null
+        }
+    }
+
     override fun draw(canvas: Canvas) {
+        val shader = paint.shader ?: return
         val width = bounds.width().toFloat()
-        val height = bounds.height().toFloat()
-        if (width <= 0f || height <= 0f) return
-
         val shimmerWidth = width * 0.4f
-        val startX = (width + shimmerWidth) * shimmerOffset - shimmerWidth
-        val endX = startX + shimmerWidth
-
-        val shader = LinearGradient(
-            startX, 0f, endX, 0f,
-            intArrayOf(baseColor, highlightColor, baseColor),
-            floatArrayOf(0f, 0.5f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        paint.shader = shader
-
+        shaderMatrix.setTranslate(bounds.left + (width + shimmerWidth) * shimmerOffset - shimmerWidth, 0f)
+        shader.setLocalMatrix(shaderMatrix)
         canvas.drawRect(bounds, paint)
     }
 
@@ -57,18 +75,15 @@ class ShimmerDrawable : Drawable(), Animatable {
         paint.colorFilter = colorFilter
     }
 
+    @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     override fun start() {
-        if (!animator.isStarted) {
-            animator.start()
-        }
+        if (!animator.isStarted) animator.start()
     }
 
     override fun stop() {
-        if (animator.isStarted) {
-            animator.cancel()
-        }
+        animator.cancel()
     }
 
     override fun isRunning(): Boolean = animator.isRunning

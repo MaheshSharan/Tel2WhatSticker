@@ -8,9 +8,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.navigation.fragment.findNavController
 import androidx.viewpager2.widget.ViewPager2
+import com.maheshsharan.tel2what.MainActivity
 import com.maheshsharan.tel2what.R
+import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.databinding.FragmentOnboardingBinding
 
 class OnboardingFragment : Fragment() {
@@ -86,9 +87,9 @@ class OnboardingFragment : Fragment() {
     }
 
     private fun completeOnboarding() {
-        val prefs = requireContext().getSharedPreferences("tel2what_prefs", Context.MODE_PRIVATE)
-        prefs.edit().putBoolean("onboarding_complete", true).apply()
-        findNavController().navigate(R.id.action_onboardingFragment_to_homeFragment)
+        requireContext().getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(MainActivity.KEY_ONBOARDING_DONE, true).apply()
+        navigateSafely(R.id.action_onboardingFragment_to_homeFragment)
     }
 
     override fun onDestroyView() {

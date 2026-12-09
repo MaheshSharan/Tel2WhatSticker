@@ -5,8 +5,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
+    android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:paddingVertical="8dp"
     android:orientation="horizontal">
 
     <ImageView
@@ -45,16 +47,6 @@
             android:textSize="12sp"
             tools:text="30 Stickers • 4.2 MB" />
     </LinearLayout>
-
-    <ImageView
-        android:id="@+id/btnClearPackCache"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/cd_clear_pack_cache"
-        android:padding="12dp"
-        android:src="@drawable/ic_cleaning_services"
-        app:tint="?attr/colorOnSurfaceVariant" />
 
     <ImageView
         android:id="@+id/btnDeletePack"

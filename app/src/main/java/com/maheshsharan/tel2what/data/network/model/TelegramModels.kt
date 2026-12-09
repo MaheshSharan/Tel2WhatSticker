@@ -1,114 +1,85 @@
 package com.maheshsharan.tel2what.data.network.model
 
+import org.json.JSONException
 import org.json.JSONObject
 
-data class PhotoSize(
-    val fileId: String,
-    val fileUniqueId: String,
-    val fileSize: Long,
-    val width: Int,
-    val height: Int
-)
+/** A Telegram thumbnail; only its file id is needed for the pack preview. */
+data class PhotoSize(val fileId: String)
 
 data class TelegramSticker(
     val fileId: String,
+    /** Stable across bots and time; also used as the converted file's name. */
     val fileUniqueId: String,
-    val width: Int,
-    val height: Int,
     val isAnimated: Boolean,
     val isVideo: Boolean,
     val emoji: String? = null,
-    val thumbnail: PhotoSize? = null,
-    val thumb: PhotoSize? = null
+    val thumbnail: PhotoSize? = null
 )
 
 data class TelegramStickerSet(
     val name: String,
     val title: String,
-    val stickerType: String,
     val stickers: List<TelegramSticker>,
-    val thumbnail: PhotoSize? = null,
-    val thumb: PhotoSize? = null
+    val thumbnail: PhotoSize? = null
 )
 
 val TelegramStickerSet.previewFileId: String?
-    get() = thumbnail?.fileId 
-        ?: thumb?.fileId 
+    get() = thumbnail?.fileId
         ?: stickers.firstOrNull()?.thumbnail?.fileId
-        ?: stickers.firstOrNull()?.thumb?.fileId
-        ?: stickers.firstOrNull()?.fileId
+        // A raw sticker file is only usable as a preview when it is a still image (not TGS/WebM).
+        ?: stickers.firstOrNull { !it.isAnimated && !it.isVideo }?.fileId
 
 object TelegramResponseParser {
 
-    private fun JSONObject.optNonEmptyString(key: String): String? {
-        if (isNull(key)) return null
-        val value = optString(key, "")
-        return value.takeIf { it.isNotBlank() }
-    }
+    // file_unique_id becomes a file name, so only accept Telegram's URL-safe alphabet.
+    private val SAFE_ID = Regex("^[A-Za-z0-9_-]{1,128}$")
 
-    private fun parsePhotoSize(obj: JSONObject?): PhotoSize? {
-        if (obj == null) return null
-        return PhotoSize(
-            fileId = obj.optNonEmptyString("file_id") ?: "",
-            fileUniqueId = obj.optNonEmptyString("file_unique_id") ?: "",
-            fileSize = obj.optLong("file_size", 0),
-            width = obj.optInt("width", 0),
-            height = obj.optInt("height", 0)
-        )
-    }
-
-    fun parseStickerSet(jsonString: String): TelegramStickerSet? {
-        try {
-            val root = JSONObject(jsonString)
-            if (!root.optBoolean("ok", false)) return null
-
+    fun parseStickerSet(json: String): TelegramStickerSet? = try {
+        val root = JSONObject(json)
+        if (!root.optBoolean("ok")) {
+            null
+        } else {
             val result = root.getJSONObject("result")
-            val name = result.optString("name")
-            val title = result.optString("title")
-            val stickerType = result.optString("sticker_type", "regular")
-            val thumbnail = parsePhotoSize(result.optJSONObject("thumbnail"))
-            val thumb = parsePhotoSize(result.optJSONObject("thumb"))
-            
-            val stickersArray = result.optJSONArray("stickers")
-            val stickersList = mutableListOf<TelegramSticker>()
-
-            if (stickersArray != null) {
-                for (i in 0 until stickersArray.length()) {
-                    val stickerObj = stickersArray.getJSONObject(i)
-                    stickersList.add(
-                        TelegramSticker(
-                            fileId = stickerObj.optString("file_id"),
-                            fileUniqueId = stickerObj.optString("file_unique_id"),
-                            width = stickerObj.optInt("width", 512),
-                            height = stickerObj.optInt("height", 512),
-                            isAnimated = stickerObj.optBoolean("is_animated", false),
-                            isVideo = stickerObj.optBoolean("is_video", false),
-                            emoji = stickerObj.optNonEmptyString("emoji"),
-                            thumbnail = parsePhotoSize(stickerObj.optJSONObject("thumbnail")),
-                            thumb = parsePhotoSize(stickerObj.optJSONObject("thumb"))
-                        )
+            val array = result.optJSONArray("stickers")
+            val stickers = (0 until (array?.length() ?: 0)).mapNotNull { i ->
+                val obj = array!!.getJSONObject(i)
+                val fileId = obj.text("file_id")
+                val uniqueId = obj.text("file_unique_id")
+                if (fileId == null || uniqueId == null || !SAFE_ID.matches(uniqueId)) {
+                    null
+                } else {
+                    TelegramSticker(
+                        fileId = fileId,
+                        fileUniqueId = uniqueId,
+                        isAnimated = obj.optBoolean("is_animated"),
+                        isVideo = obj.optBoolean("is_video"),
+                        emoji = obj.text("emoji"),
+                        thumbnail = obj.photo("thumbnail") ?: obj.photo("thumb")
                     )
                 }
             }
-
-            return TelegramStickerSet(name, title, stickerType, stickersList, thumbnail, thumb)
-
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return null
+            TelegramStickerSet(
+                name = result.optString("name"),
+                title = result.optString("title"),
+                stickers = stickers,
+                thumbnail = result.photo("thumbnail") ?: result.photo("thumb") // "thumb" is the pre-6.6 name
+            )
         }
+    } catch (e: JSONException) {
+        null
     }
 
-    fun parseFilePath(jsonString: String): String? {
-        try {
-            val root = JSONObject(jsonString)
-            if (!root.optBoolean("ok", false)) return null
-
-            val result = root.getJSONObject("result")
-            return result.optNonEmptyString("file_path")
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return null
-        }
+    fun parseFilePath(json: String): String? = try {
+        val root = JSONObject(json)
+        if (root.optBoolean("ok")) root.getJSONObject("result").text("file_path") else null
+    } catch (e: JSONException) {
+        null
     }
+
+    /** A non-blank string value, or null when missing, JSON null or blank. */
+    private fun JSONObject.text(key: String): String? =
+        if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+    private fun JSONObject.photo(key: String): PhotoSize? =
+        optJSONObject(key)?.text("file_id")?.let { PhotoSize(it) }
 }

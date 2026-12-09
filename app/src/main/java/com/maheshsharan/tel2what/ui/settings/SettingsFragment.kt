@@ -8,8 +8,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.navigation.fragment.findNavController
 import com.maheshsharan.tel2what.BuildConfig
+import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentSettingsBinding
 
 class SettingsFragment : Fragment() {
@@ -29,14 +29,10 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.txtVersion.text = "Version ${BuildConfig.VERSION_NAME}"
-
-        binding.btnBack.setOnClickListener {
-            findNavController().navigateUp()
-        }
+        binding.txtVersion.text = getString(R.string.settings_version, BuildConfig.VERSION_NAME)
 
         binding.cardGithub.setOnClickListener {
-            openUrl("https://github.com/MaheshSharan")
+            openUrl("https://github.com/MaheshSharan/Tel2WhatSticker")
         }
 
         binding.cardPrivacyPolicy.setOnClickListener {
@@ -55,8 +51,8 @@ class SettingsFragment : Fragment() {
     private fun openUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (e: Exception) {
-            Toast.makeText(requireContext(), "No browser app found to open link", Toast.LENGTH_SHORT).show()
+        } catch (e: android.content.ActivityNotFoundException) {
+            Toast.makeText(requireContext(), R.string.settings_no_browser, Toast.LENGTH_SHORT).show()
         }
     }
 

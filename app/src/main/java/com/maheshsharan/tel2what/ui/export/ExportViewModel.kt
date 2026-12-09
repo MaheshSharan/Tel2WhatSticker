@@ -1,7 +1,6 @@
 package com.maheshsharan.tel2what.ui.export
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
@@ -10,46 +9,36 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+data class ExportUiState(
+    val pack: StickerPackEntity? = null,
+    val stickerCount: Int = 0,
+    val isLoading: Boolean = true
+)
+
 class ExportViewModel(private val repository: StickerRepository) : ViewModel() {
 
-    private val _pack = MutableStateFlow<StickerPackEntity?>(null)
-    val pack: StateFlow<StickerPackEntity?> = _pack.asStateFlow()
+    private val _state = MutableStateFlow(ExportUiState())
+    val state: StateFlow<ExportUiState> = _state.asStateFlow()
 
-    private val _stickersCount = MutableStateFlow(0)
-    val stickersCount: StateFlow<Int> = _stickersCount.asStateFlow()
-
-    fun loadPackDetails(packName: String) {
+    fun load(packId: String) {
+        if (_state.value.pack?.identifier == packId) return
         viewModelScope.launch {
-            val packEntity = repository.getPackById(packName)
-            _pack.value = packEntity
-            
-            val stickers = repository.getSelectedReadyStickersForPackSync(packName)
-            _stickersCount.value = stickers.size
+            val pack = repository.getPackById(packId)
+            val count = repository.getSelectedReadyStickersForPackSync(packId).size
+            _state.value = ExportUiState(pack, count, isLoading = false)
         }
     }
 
-    suspend fun updatePackDetailsAndSave(name: String, author: String): Boolean {
-        val currentPack = _pack.value ?: return false
-        val newName = name.ifEmpty { currentPack.name }
-        val newAuthor = author.ifEmpty { "Telegram User" }
-        
-        val updatedPack = currentPack.copy(
-            name = newName,
-            publisher = newAuthor
-        )
-        
-        repository.updatePack(updatedPack)
-        _pack.value = updatedPack
-        return true
-    }
-}
-
-class ExportViewModelFactory(private val repository: StickerRepository) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(ExportViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return ExportViewModel(repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
+    /**
+     * Saves name/author and bumps image_data_version. WhatsApp caches a pack's images by that
+     * version, so without the bump an edited pack keeps showing its old stickers and icon.
+     */
+    suspend fun saveForExport(name: String, author: String): StickerPackEntity? {
+        val pack = _state.value.pack ?: return null
+        val version = (pack.imageDataVersion.toIntOrNull() ?: 1) + 1
+        val updated = pack.copy(name = name, publisher = author, imageDataVersion = version.toString())
+        repository.updatePack(updated)
+        _state.value = _state.value.copy(pack = updated)
+        return updated
     }
 }

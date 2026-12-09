@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemManualUploadBinding
 
 data class ManualUploadRow(
@@ -48,27 +49,27 @@ class ManualUploadAdapter(
 
         fun bind(row: ManualUploadRow) {
             val item = row.item
-            Glide.with(binding.root.context)
-                .load(item.uri)
-                .into(binding.imgUploadSticker)
+            Glide.with(binding.root).load(item.uri).dontAnimate().into(binding.imgUploadSticker)
+            binding.imgUploadSticker.contentDescription =
+                binding.root.context.getString(R.string.cd_sticker_number, bindingAdapterPosition + 1)
 
             when (item.status) {
-                "IDLE" -> {
+                UploadStatus.IDLE -> {
                     binding.layoutProcessing.visibility = View.GONE
                     binding.imgSuccess.visibility = View.GONE
                     binding.btnRemove.visibility = if (row.isProcessingGlobal) View.GONE else View.VISIBLE
                 }
-                "PROCESSING" -> {
+                UploadStatus.PROCESSING -> {
                     binding.layoutProcessing.visibility = View.VISIBLE
                     binding.imgSuccess.visibility = View.GONE
                     binding.btnRemove.visibility = View.GONE
                 }
-                "READY" -> {
+                UploadStatus.READY -> {
                     binding.layoutProcessing.visibility = View.GONE
                     binding.imgSuccess.visibility = View.VISIBLE
                     binding.btnRemove.visibility = View.GONE
                 }
-                "FAILED" -> {
+                UploadStatus.FAILED -> {
                     binding.layoutProcessing.visibility = View.GONE
                     binding.imgSuccess.visibility = View.GONE
                     binding.btnRemove.visibility = if (row.isProcessingGlobal) View.GONE else View.VISIBLE

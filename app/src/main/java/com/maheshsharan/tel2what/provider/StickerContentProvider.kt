@@ -9,6 +9,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.maheshsharan.tel2what.BuildConfig
 import com.maheshsharan.tel2what.data.local.AppDatabase
 import java.io.File
 
@@ -16,7 +17,7 @@ class StickerContentProvider : ContentProvider() {
 
     companion object {
         private const val TAG = "Tel2What"
-        const val AUTHORITY = "com.maheshsharan.tel2what.provider"
+        const val AUTHORITY = "${BuildConfig.APPLICATION_ID}.provider" // matches the manifest
 
         // ── URI path segments ─────────────────────────────────────────────────
         // Do NOT rename these — WhatsApp hardcodes these path names in its queries.
@@ -111,7 +112,8 @@ class StickerContentProvider : ContentProvider() {
         val packs = if (identifier != null) {
             listOfNotNull(database.stickerDao().getPackByIdBlocking(identifier))
         } else {
-            database.stickerDao().getAllPacksSyncBlocking()
+            // Only packs WhatsApp can actually show: a tray icon is mandatory.
+            database.stickerDao().getAllPacksSyncBlocking().filter { it.trayImageFile.isNotEmpty() }
         }
         for (pack in packs) {
             Log.i(TAG, "Provider:packMetadata id=${pack.identifier} tray=${pack.trayImageFile}")

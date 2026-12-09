@@ -1,11 +1,14 @@
 package com.maheshsharan.tel2what.ui.importpack
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import com.maheshsharan.tel2what.R
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
 import com.maheshsharan.tel2what.data.network.model.previewFileId
 import com.maheshsharan.tel2what.data.repository.StickerRepository
+import com.maheshsharan.tel2what.ui.common.userMessage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,94 +17,82 @@ import kotlinx.coroutines.launch
 sealed class ImportState {
     object Idle : ImportState()
     object Loading : ImportState()
-    data class Success(
-        val stickerSet: TelegramStickerSet,
-        val previewUrl: String? = null
-    ) : ImportState()
-    data class AlreadyDownloaded(
+    data class Ready(val stickerSet: TelegramStickerSet, val previewUrl: String?) : ImportState()
+
+    /** Pack already in the library. [total] is null when Telegram could not be reached. */
+    data class Existing(
         val packId: String,
-        val packTitle: String,
-        val stickerCount: Int,
+        val title: String,
+        val readyCount: Int,
+        val total: Int?,
         val trayImageFile: String
-    ) : ImportState()
-    data class Error(val message: String) : ImportState()
+    ) : ImportState() {
+        val isComplete: Boolean get() = total == null || readyCount >= total
+    }
+
+    data class Error(@StringRes val messageRes: Int) : ImportState()
 }
 
 class TelegramImportViewModel(private val repository: StickerRepository) : ViewModel() {
 
-    private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
-    val importState: StateFlow<ImportState> = _importState.asStateFlow()
+    private val _state = MutableStateFlow<ImportState>(ImportState.Idle)
+    val state: StateFlow<ImportState> = _state.asStateFlow()
 
-    fun fetchPackMetadata(url: String) {
-        val packName = extractPackName(url)
+    private var job: Job? = null
+    private var lastPackName: String? = null
+
+    fun fetch(input: String) {
+        val packName = TelegramLink.packName(input)
         if (packName == null) {
-            _importState.value = ImportState.Error("Invalid Telegram Sticker Link. Must be https://t.me/addstickers/...")
+            _state.value = ImportState.Error(R.string.error_invalid_link)
             return
         }
-
-        _importState.value = ImportState.Loading
-
-        viewModelScope.launch {
-            val existingPack = repository.getPackById(packName)
-            if (existingPack != null) {
-                val packSize = repository.getStickersForPackSync(packName).size
-                _importState.value = ImportState.AlreadyDownloaded(
+        if (packName == lastPackName && _state.value !is ImportState.Error && _state.value !is ImportState.Idle) return
+        lastPackName = packName
+        job?.cancel() // only the latest request may update the screen
+        _state.value = ImportState.Loading
+        job = viewModelScope.launch {
+            val existing = repository.getPackById(packName)
+            val remote = repository.fetchTelegramPackMetadata(packName)
+            val set = remote.getOrNull()
+            _state.value = when {
+                existing != null -> ImportState.Existing(
                     packId = packName,
-                    packTitle = existingPack.name,
-                    stickerCount = packSize,
-                    trayImageFile = existingPack.trayImageFile
+                    title = existing.name,
+                    readyCount = repository.getReadyStickerCount(packName),
+                    total = set?.stickers?.size,
+                    trayImageFile = existing.trayImageFile
                 )
-                return@launch
-            }
-
-            val result = repository.fetchTelegramPackMetadata(packName)
-            if (result.isSuccess) {
-                val stickerSet = result.getOrNull()
-                if (stickerSet == null || stickerSet.stickers.isEmpty()) {
-                    _importState.value = ImportState.Error("This sticker pack is empty. It has 0 stickers.")
-                } else {
-                    _importState.value = ImportState.Success(stickerSet)
-                    val targetFileId = stickerSet.previewFileId
-                    if (!targetFileId.isNullOrBlank()) {
-                        val path = repository.fetchFilePath(targetFileId)
-                        if (path != null) {
-                            val current = _importState.value
-                            if (current is ImportState.Success && current.stickerSet.name == stickerSet.name) {
-                                _importState.value = current.copy(previewUrl = repository.getDownloadUrl(path))
-                            }
-                        }
-                    }
-                }
-            } else {
-                val errorMsg = result.exceptionOrNull()?.message ?: "Failed to fetch pack. Unknown error."
-                _importState.value = ImportState.Error(errorMsg)
+                set == null -> ImportState.Error(remote.exceptionOrNull().userMessage())
+                set.stickers.isEmpty() -> ImportState.Error(R.string.error_empty_pack)
+                else -> ImportState.Ready(set, previewUrl(set))
             }
         }
     }
 
-    private fun extractPackName(url: String): String? {
-        val trimmedUrl = url.trim()
-        val prefix1 = "https://t.me/addstickers/"
-        val prefix2 = "t.me/addstickers/"
-
-        var packName = when {
-            trimmedUrl.startsWith(prefix1) -> trimmedUrl.removePrefix(prefix1)
-            trimmedUrl.startsWith(prefix2) -> trimmedUrl.removePrefix(prefix2)
-            !trimmedUrl.contains("/") && !trimmedUrl.contains(" ") && trimmedUrl.isNotBlank() -> trimmedUrl
-            else -> return null
-        }
-
-        packName = packName.removeSuffix("/")
-        return packName.takeIf { it.isNotBlank() }
+    /** Called when the link text changes: the shown pack no longer matches the input. */
+    fun reset() {
+        if (_state.value is ImportState.Loading) return
+        job?.cancel()
+        lastPackName = null
+        _state.value = ImportState.Idle
     }
+
+    private suspend fun previewUrl(set: TelegramStickerSet): String? =
+        set.previewFileId?.let { repository.fetchFilePath(it) }?.let { repository.getDownloadUrl(it) }
 }
 
-class TelegramImportViewModelFactory(private val repository: StickerRepository) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(TelegramImportViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return TelegramImportViewModel(repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
+/** Parses Telegram sticker pack links and bare pack names. */
+object TelegramLink {
+    private val PACK_NAME = Regex("^[A-Za-z0-9_]{1,64}$")
+    private val LINK = Regex("(?:https?://)?(?:www\\.)?(?:t|telegram)\\.me/addstickers/([A-Za-z0-9_]{1,64})", RegexOption.IGNORE_CASE)
+    private val TG_SCHEME = Regex("tg://addstickers\\?set=([A-Za-z0-9_]{1,64})", RegexOption.IGNORE_CASE)
+
+    /** Finds a pack name in a link, in shared text that contains a link, or in a bare name. */
+    fun packName(input: String): String? {
+        val text = input.trim()
+        LINK.find(text)?.let { return it.groupValues[1] }
+        TG_SCHEME.find(text)?.let { return it.groupValues[1] }
+        return text.takeIf { PACK_NAME.matches(it) }
     }
 }

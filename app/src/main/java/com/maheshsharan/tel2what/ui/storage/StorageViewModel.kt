@@ -2,10 +2,11 @@ package com.maheshsharan.tel2what.ui.storage
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.bumptech.glide.Glide
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
+import com.maheshsharan.tel2what.service.ConversionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,101 +21,79 @@ data class PackStorageInfo(
     val sizeBytes: Long
 )
 
+data class StorageUiState(
+    val isLoading: Boolean = true,
+    val packs: List<PackStorageInfo> = emptyList(),
+    val totalBytes: Long = 0L,
+    val cacheBytes: Long = 0L
+)
+
 class StorageViewModel(
     private val repository: StickerRepository,
+    private val conversionManager: ConversionManager,
     context: Context
 ) : ViewModel() {
 
     private val appContext = context.applicationContext
 
-    private val _storageInfo = MutableStateFlow<List<PackStorageInfo>>(emptyList())
-    val storageInfo: StateFlow<List<PackStorageInfo>> = _storageInfo.asStateFlow()
+    private val _state = MutableStateFlow(StorageUiState())
+    val state: StateFlow<StorageUiState> = _state.asStateFlow()
 
-    private val _totalUsageBytes = MutableStateFlow(0L)
-    val totalUsageBytes: StateFlow<Long> = _totalUsageBytes.asStateFlow()
-
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-
-    fun loadStorageData() {
+    fun load() {
         viewModelScope.launch {
-            _isLoading.value = true
-            val (packInfos, totalBytes) = withContext(Dispatchers.IO) {
-                val packs = repository.getAllPacksSync()
-                val infos = mutableListOf<PackStorageInfo>()
-                var total = 0L
-
-                for (pack in packs) {
-                    val packDir = File(appContext.filesDir, "packs/${pack.identifier}")
-                    val bytes = getFolderSize(packDir)
-                    val stickers = repository.getStickersForPackSync(pack.identifier)
-                    infos.add(PackStorageInfo(pack, stickers.size, bytes))
-                    total += bytes
-                }
-                infos to total
+            _state.value = withContext(Dispatchers.IO) {
+                val infos = repository.getAllPacksSync()
+                    .sortedByDescending { it.dateAdded }
+                    .map { pack ->
+                        PackStorageInfo(pack, repository.getReadyStickerCount(pack.identifier), folderSize(packDir(pack.identifier)))
+                    }
+                StorageUiState(
+                    isLoading = false,
+                    packs = infos,
+                    totalBytes = infos.sumOf { it.sizeBytes },
+                    cacheBytes = folderSize(appContext.cacheDir)
+                )
             }
-            _storageInfo.value = packInfos
-            _totalUsageBytes.value = totalBytes
-            _isLoading.value = false
-        }
-    }
-
-    private fun getFolderSize(folder: File?): Long {
-        if (folder == null || !folder.exists()) return 0L
-        var length = 0L
-        val files = folder.listFiles() ?: return 0L
-        for (file in files) {
-            length += if (file.isFile) file.length() else getFolderSize(file)
-        }
-        return length
-    }
-
-    fun clearPackCache(packId: String) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                File(appContext.cacheDir, "telegram/$packId").deleteRecursively()
-            }
-            loadStorageData()
         }
     }
 
     fun deletePack(packId: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                File(appContext.filesDir, "packs/$packId").deleteRecursively()
+                conversionManager.forget(packId)
+                repository.deletePack(packId) // stickers go with it (foreign key cascade)
+                packDir(packId).deleteRecursively()
                 File(appContext.cacheDir, "telegram/$packId").deleteRecursively()
-                repository.deletePack(packId)
-                repository.deleteStickersForPack(packId)
             }
-            loadStorageData()
+            load()
         }
     }
 
     fun deleteAll() {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
+                repository.getAllPacksSync().forEach {
+                    conversionManager.forget(it.identifier)
+                    repository.deletePack(it.identifier)
+                }
                 File(appContext.filesDir, "packs").deleteRecursively()
                 File(appContext.cacheDir, "telegram").deleteRecursively()
-                val packs = repository.getAllPacksSync()
-                packs.forEach { pack ->
-                    repository.deletePack(pack.identifier)
-                    repository.deleteStickersForPack(pack.identifier)
-                }
             }
-            loadStorageData()
+            load()
         }
     }
-}
 
-class StorageViewModelFactory(
-    private val repository: StickerRepository,
-    private val context: Context
-) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(StorageViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return StorageViewModel(repository, context) as T
+    /** Clears image caches only; in-flight downloads and temp files of running work are left alone. */
+    fun clearCache() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { Glide.get(appContext).clearDiskCache() }
+            Glide.get(appContext).clearMemory()
+            load()
         }
-        throw IllegalArgumentException("Unknown ViewModel class")
     }
+
+    private fun packDir(packId: String) = File(appContext.filesDir, "packs/$packId")
+
+    private fun folderSize(folder: File): Long =
+        folder.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 }

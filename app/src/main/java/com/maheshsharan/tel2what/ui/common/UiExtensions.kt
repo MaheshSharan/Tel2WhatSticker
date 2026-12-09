@@ -1,6 +1,13 @@
 package com.maheshsharan.tel2what.ui.common
 
+import android.os.Bundle
+import android.widget.ImageView
+import androidx.annotation.IdRes
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
+import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
+import java.io.File
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -40,6 +47,25 @@ fun <T> Fragment.collectWithLifecycle(
             flow.collect { collector(it) }
         }
     }
+}
+
+/**
+ * Follows [actionId] only when it exists on the current destination. A second tap, or a
+ * callback that lands after we already left, is ignored instead of crashing with
+ * "action ... cannot be found from the current destination".
+ */
+fun Fragment.navigateSafely(@IdRes actionId: Int, args: Bundle? = null) {
+    if (view == null) return
+    val controller = findNavController()
+    if (controller.currentDestination?.getAction(actionId) == null) return
+    controller.navigate(actionId, args)
+}
+
+/** Loads a local sticker/tray file; keyed on last-modified so overwritten files never show stale. */
+fun ImageView.loadStickerFile(path: String, animate: Boolean = false) {
+    val file = File(path)
+    val request = Glide.with(this).load(file).signature(ObjectKey(file.lastModified()))
+    (if (animate) request else request.dontAnimate()).into(this)
 }
 
 fun formatFileSize(bytes: Long): String {

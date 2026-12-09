@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Item ids match destination ids so NavigationUI can drive the tabs. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:id="@+id/nav_home"
+        android:id="@+id/homeFragment"
         android:icon="@drawable/ic_home"
-        android:title="Home" />
+        android:title="@string/nav_home" />
     <item
-        android:id="@+id/nav_packs"
-        android:icon="@android:drawable/ic_menu_gallery"
-        android:title="My Packs" />
+        android:id="@+id/storageManagementFragment"
+        android:icon="@drawable/ic_storage_icon"
+        android:title="@string/nav_packs" />
     <item
-        android:id="@+id/nav_settings"
-        android:icon="@android:drawable/ic_menu_preferences"
-        android:title="Settings" />
+        android:id="@+id/settingsFragment"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/nav_settings" />
 </menu>

@@ -54,8 +54,6 @@ interface StickerDao {
     @Query("SELECT * FROM sticker_packs WHERE identifier = :packId LIMIT 1")
     fun getPackByIdBlocking(packId: String): StickerPackEntity?
 
-    @Query("SELECT * FROM stickers WHERE packId = :packId")
-    fun getStickersForPack(packId: String): Flow<List<StickerEntity>>
 
     @Query("SELECT * FROM stickers WHERE packId = :packId")
     suspend fun getStickersForPackSync(packId: String): List<StickerEntity>
@@ -80,15 +78,22 @@ interface StickerDao {
     @Query("UPDATE stickers SET isSelected = 0 WHERE packId = :packId")
     suspend fun clearSelection(packId: String)
 
-    @Query("UPDATE stickers SET isSelected = :isSelected WHERE id = :stickerId")
-    suspend fun setStickerSelected(stickerId: Long, isSelected: Boolean)
+    @Query("UPDATE stickers SET isSelected = 1 WHERE id IN (:ids)")
+    suspend fun markSelected(ids: List<Long>)
+
+    /** Replaces a pack's selection in one transaction. */
+    @Transaction
+    suspend fun setSelection(packId: String, ids: List<Long>) {
+        clearSelection(packId)
+        if (ids.isNotEmpty()) markSelected(ids)
+    }
+
 
     @Query("DELETE FROM sticker_packs WHERE identifier = :packId")
     suspend fun deletePack(packId: String)
 
-    @Query("DELETE FROM sticker_packs")
-    suspend fun deleteAllPacks()
 
-    @Query("DELETE FROM stickers WHERE packId = :packId")
-    suspend fun deleteStickersForPack(packId: String)
+    @Query("DELETE FROM stickers WHERE id IN (:ids)")
+    suspend fun deleteStickers(ids: List<Long>)
+
 }

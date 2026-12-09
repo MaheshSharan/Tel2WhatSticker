@@ -2,276 +2,172 @@ package com.maheshsharan.tel2what.engine
 
 import android.content.Context
 import android.util.Log
+import com.bumptech.glide.gifdecoder.GifHeaderParser
+import com.maheshsharan.tel2what.engine.decoder.AnimatedWebpDecoder
 import com.maheshsharan.tel2what.engine.decoder.FrameExtractor
+import com.maheshsharan.tel2what.engine.decoder.GifDecoder
 import com.maheshsharan.tel2what.engine.decoder.TgsDecoder
+import com.maheshsharan.tel2what.engine.decoder.WebmDecoder
 import com.maheshsharan.tel2what.engine.encoder.AnimatedWebpEncoder
 import com.maheshsharan.tel2what.engine.frame.FrameData
 import com.maheshsharan.tel2what.engine.frame.FrameNormalizer
 import com.maheshsharan.tel2what.engine.frame.FrameTimingAdjuster
+import com.maheshsharan.tel2what.engine.frame.StillImageDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 
 /**
- * Master orchestrator for Telegram sticker conversion to WhatsApp format.
+ * Converts any supported sticker source into a WhatsApp-compliant WebP.
  *
- * Routes input files through appropriate decoders and encoders:
- * - Static images (PNG, WEBP) → Direct WebP conversion
- * - TGS files (Lottie JSON) → Lottie rendering → Animated WebP
- * - WEBM files (VP8/VP9 video) → MediaCodec decode → Animated WebP
- * - Mixed packs → Static-to-animated wrapping (1-frame animated WebP)
- *
- * Concurrency control prevents OOM and thermal throttling:
- * - Static conversions: 4 parallel (lightweight)
- * - Animated conversions: 1 at a time (memory + CPU intensive)
- *
- * The engine automatically applies WhatsApp constraints via adaptive
- * compression loops (quality reduction + FPS decimation) to meet the
- * 500KB size limit for animated stickers.
+ * Sources are detected by content, not file name:
+ * TGS (gzip Lottie), WebM (VP8/VP9, with alpha), GIF, animated WebP, or a still image.
+ * Animated output goes through a quality-first ladder ([ConversionConfig.animatedLadder]):
+ * the first (fps, quality) pair that fits 500 KB wins, so simple stickers stay smooth and sharp.
  */
 class StickerConversionEngine(private val context: Context) {
 
-    private val staticConverter = StaticStickerConverter()
-    
+    enum class SourceType { TGS, WEBM, GIF, ANIMATED_WEBP, STILL }
+
     private val config = ConversionConfig()
+    private val staticConverter = StaticStickerConverter()
+    private val encoder = AnimatedWebpEncoder()
 
-    // Concurrency controls:
-    // Static is cheap, allow up to 4 parallel processing threads.
-    // Animated (FFmpeg + CPU rendering) is massively expensive. Lock to 1 to prevent generic mid-tier thermal throttling or OOM.
     private val staticSemaphore = Semaphore(4)
-    private val animatedSemaphore = Semaphore(1)
+    // Animated work holds ~1 MB per frame; allow a second job only on big multi-core devices.
+    private val animatedSemaphore = Semaphore(if (Runtime.getRuntime().availableProcessors() >= 8) 2 else 1)
 
-    /**
-     * The master orchestrator for media pipelines. Automatically routes Telegram sticker forms 
-     * out to the correct processing architecture safely scaling threads under memory pressure.
-     */
-    suspend fun convertSticker(
-        inputFile: File,
-        outputFile: File,
-        isAnimatedPack: Boolean
-    ): StickerConversionResult {
-        
-        Log.i("Tel2What:Engine", "=== CONVERSION START ===")
-        Log.i("Tel2What:Engine", "Input: ${inputFile.name} (${inputFile.length()} bytes)")
-        Log.i("Tel2What:Engine", "Input exists: ${inputFile.exists()}")
-        Log.i("Tel2What:Engine", "Output: ${outputFile.name}")
-        Log.i("Tel2What:Engine", "isAnimatedPack: $isAnimatedPack")
-        
-        if (!inputFile.exists()) {
-            Log.e("Tel2What:Engine", "ERROR: Input file does not exist!")
-            return StickerConversionResult.Failed("Input file does not exist: ${inputFile.name}")
+    suspend fun convertSticker(inputFile: File, outputFile: File, isAnimatedPack: Boolean): StickerConversionResult {
+        if (!inputFile.exists() || inputFile.length() == 0L) {
+            return StickerConversionResult.Failed("Input file is missing or empty: ${inputFile.name}")
         }
-        
-        if (inputFile.length() == 0L) {
-            Log.e("Tel2What:Engine", "ERROR: Input file is empty (0 bytes)!")
-            return StickerConversionResult.Failed("Input file is empty: ${inputFile.name}")
-        }
-        
-        val fileName = inputFile.name.lowercase()
-        val isTgs = fileName.endsWith(".tgs")
-        val isWebm = fileName.endsWith(".webm")
-        val isAnimatedFile = isTgs || isWebm
-
-        Log.i("Tel2What:Engine", "File analysis: fileName='$fileName'")
-        Log.i("Tel2What:Engine", "File type detection: isTgs=$isTgs, isWebm=$isWebm, isAnimatedFile=$isAnimatedFile")
-        
-        // 2. Routing and Thread Fencing
-        val pipeline = when {
-            isAnimatedFile -> "ANIMATED (${if (isTgs) "TGS" else "WEBM"})"
-            isAnimatedPack -> "STATIC_AS_ANIMATED"
-            else -> "STATIC"
-        }
-        Log.i("Tel2What:Engine", "Selected pipeline: $pipeline")
-        
-        return if (isAnimatedFile) {
-            Log.i("Tel2What:Engine", "Entering animated pipeline (isTgs=$isTgs)")
-            animatedSemaphore.withPermit {
-                processAnimated(inputFile, outputFile, isTgs)
-            }
-        } else if (isAnimatedPack) {
-            Log.i("Tel2What:Engine", "Entering static-as-animated pipeline")
-            // Mixed Pack Case: Turn static image into a 1-frame animation
-            animatedSemaphore.withPermit {
-                processStaticAsAnimated(inputFile, outputFile)
-            }
-        } else {
-            Log.i("Tel2What:Engine", "Entering static pipeline")
-            staticSemaphore.withPermit {
-                staticConverter.convert(inputFile, outputFile, config)
-            }
-        }
-    }
-
-    private suspend fun processStaticAsAnimated(inputFile: File, outputFile: File): StickerConversionResult = withContext(Dispatchers.IO) {
-        var bitmap: android.graphics.Bitmap? = null
-        var normalized: android.graphics.Bitmap? = null
-        try {
-            bitmap = android.graphics.BitmapFactory.decodeFile(inputFile.absolutePath)
-                ?: return@withContext StickerConversionResult.Failed("Could not decode static file for animation wrapping.")
-
-            normalized = FrameNormalizer.normalizeToSubCanvas(
-                bitmap,
-                config.targetWidth,
-                config.targetHeight,
-                recycleOriginal = true
-            )
-            if (normalized !== bitmap && !bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-
-            // WhatsApp requires > 1 frame for animated stickers; emit 2 frames of 500ms each.
-            val frames = listOf(
-                FrameData(normalized, 500),
-                FrameData(normalized, 500)
-            )
-
-            val result = AnimatedWebpEncoder().encode(
-                frames.map { it.bitmap }.toTypedArray(),
-                frames.map { it.durationMs }.toIntArray(),
-                outputFile,
-                config.maxAnimatedQuality
-            )
-
-            if (result) {
-                WhatsAppStickerValidator.validateOutput(outputFile, true, config)
-            } else {
-                StickerConversionResult.Failed("JNI failed to wrap static image as animation.")
+        outputFile.parentFile?.mkdirs()
+        return try {
+            when (val type = detect(inputFile)) {
+                SourceType.STILL -> if (isAnimatedPack) {
+                    animatedSemaphore.withPermit { stillAsAnimated(inputFile, outputFile) }
+                } else {
+                    staticSemaphore.withPermit { staticConverter.convert(inputFile, outputFile, config) }
+                }
+                else -> animatedSemaphore.withPermit { animated(inputFile, outputFile, type) }
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "Out of memory converting ${inputFile.name}", e)
+            StickerConversionResult.Failed("Not enough memory to convert ${inputFile.name}", e)
         } catch (e: Exception) {
-            Log.e("Tel2What:Engine", "StaticAsAnimated: Exception occurred", e)
-            StickerConversionResult.Failed("Failed to wrap static as animated", e)
-        } finally {
-            if (normalized != null && !normalized.isRecycled) normalized.recycle()
-            if (bitmap != null && bitmap !== normalized && !bitmap.isRecycled) bitmap.recycle()
+            Log.e(TAG, "Conversion failed for ${inputFile.name}", e)
+            StickerConversionResult.Failed(e.message ?: "Conversion failed", e)
         }
     }
 
-    private suspend fun processAnimated(inputFile: File, outputFile: File, isTgs: Boolean): StickerConversionResult = withContext(Dispatchers.IO) {
-        var frames = emptyList<FrameData>()
-        val startTimeMs = System.currentTimeMillis()
+    /** True when [file] has more than one frame, i.e. it must go into an animated pack. */
+    suspend fun isAnimatedSource(file: File): Boolean = when (detect(file)) {
+        SourceType.TGS, SourceType.WEBM -> true
+        SourceType.GIF -> withContext(Dispatchers.IO) {
+            runCatching { GifHeaderParser().setData(file.readBytes()).parseHeader().numFrames > 1 }.getOrDefault(false)
+        }
+        SourceType.ANIMATED_WEBP -> withContext(Dispatchers.IO) { AnimatedWebpDecoder.frameCount(file) > 1 }
+        SourceType.STILL -> false
+    }
+
+    private suspend fun stillAsAnimated(inputFile: File, outputFile: File): StickerConversionResult = withContext(Dispatchers.IO) {
+        val decoded = StillImageDecoder.decode(inputFile, maxOf(config.targetWidth, config.targetHeight))
+            ?: return@withContext StickerConversionResult.Failed("Could not decode image.")
+        val frame = FrameNormalizer.normalizeToSubCanvas(decoded, config.targetWidth, config.targetHeight)
         try {
-            Log.i("Tel2What:Engine", "ProcessAnimated: Starting ${if (isTgs) "TGS" else "WEBM"} pipeline")
-            
-            // STEP 1: Decoder Format Routing
-            if (isTgs) {
-                Log.i("Tel2What:Engine", "ProcessAnimated: Decoding TGS file")
-                val composition = TgsDecoder.decode(inputFile, context.cacheDir)
-                if (composition == null) {
-                    Log.e("Tel2What:Engine", "ProcessAnimated: TGS decoder returned null composition")
-                    return@withContext StickerConversionResult.Failed("TGS LottieComposition failed to decode.")
-                }
-                
-                Log.i("Tel2What:Engine", "ProcessAnimated: TGS composition decoded, duration=${composition.duration}ms")
-                Log.i("Tel2What:Engine", "ProcessAnimated: Extracting frames at ${config.targetFps}fps")
-                
-                frames = FrameExtractor.extractFromLottie(
-                    composition,
-                    config.targetWidth,
-                    config.targetHeight,
-                    config.targetFps,
-                    config.maxDurationMs
-                )
-                
-                Log.i("Tel2What:Engine", "ProcessAnimated: TGS extracted ${frames.size} frames")
-            } else {
-                val rawFrames = com.maheshsharan.tel2what.engine.decoder.WebmDecoderSimple.decode(
-                    inputFile,
-                    config.targetFps,
-                    config.maxDurationMs
-                )
-                if (rawFrames.isEmpty()) {
-                    return@withContext StickerConversionResult.Failed("WebM yielded 0 frames.")
-                }
-
-                val normalizedList = mutableListOf<FrameData>()
-                try {
-                    for (frame in rawFrames) {
-                        val norm = FrameNormalizer.normalizeToSubCanvas(
-                            frame.bitmap,
-                            config.targetWidth,
-                            config.targetHeight,
-                            recycleOriginal = true
-                        )
-                        normalizedList.add(FrameData(bitmap = norm, durationMs = frame.durationMs))
-                    }
-                    frames = normalizedList
-                } catch (t: Throwable) {
-                    normalizedList.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
-                    rawFrames.forEach { if (!it.bitmap.isRecycled) it.bitmap.recycle() }
-                    throw t
-                }
-            }
-
-            if (frames.isEmpty()) {
-                return@withContext StickerConversionResult.Failed("Failed to extract structural frames natively.")
-            }
-
-            // STEP 2: Adaptive Quality + FPS Compression Loop (High quality first, fit <= 500KB)
-            val encoder = AnimatedWebpEncoder()
-            val fpsSteps = listOf(config.targetFps, 10, 8, 5).filter { it <= config.targetFps }.distinct()
-            val qualitySteps = listOf(config.maxAnimatedQuality, 65, 50, 35, config.minAnimatedQuality)
-                .filter { it in config.minAnimatedQuality..config.maxAnimatedQuality }
-                .distinct()
-
-            var success = false
-            var usedFps = config.targetFps
-            var usedQuality = config.maxAnimatedQuality
-            var finalFrameCount = frames.size
-
-            pipeline@ for (fps in fpsSteps) {
-                val decimatedFrames = FrameTimingAdjuster.decimateFps(frames, config.targetFps, fps)
-                if (decimatedFrames.size < 2) continue
-
-                val bitmaps = decimatedFrames.map { it.bitmap }.toTypedArray()
-                val durations = decimatedFrames.map { it.durationMs }.toIntArray()
-
-                for (q in qualitySteps) {
-                    val encodedOk = encoder.encode(bitmaps, durations, outputFile, q)
-                    if (encodedOk) {
-                        val size = outputFile.length()
-                        if (size in 1..config.maxAnimatedSizeBytes) {
-                            success = true
-                            usedFps = fps
-                            usedQuality = q
-                            finalFrameCount = decimatedFrames.size
-                            break@pipeline
-                        }
-                    }
-                }
-            }
-            val endTimeMs = System.currentTimeMillis()
-
-            if (!success) {
-                return@withContext StickerConversionResult.Failed("Could not compress animation under 500KB constraint via JNI loop.")
-            }
-
-            Log.i("Tel2What:Metrics", """
-                |AnimatedMetrics:
-                |- initialFrameCount: ${frames.size}
-                |- finalFrameCount: $finalFrameCount
-                |- initialDuration: ${frames.sumOf { it.durationMs }}ms
-                |- finalQualityUsed: $usedQuality
-                |- finalFpsUsed: $usedFps
-                |- finalFileSize: ${outputFile.length() / 1024} KB
-                |- encodeTimeMs: ${endTimeMs - startTimeMs} ms
-            """.trimMargin())
-
-            return@withContext WhatsAppStickerValidator.validateOutput(outputFile, true, config)
-
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e("Tel2What:Engine", "ProcessAnimated: Pipeline failure - ${e.message}", e)
-            return@withContext StickerConversionResult.Failed("Pipeline failure: ${e.message}", e)
+            // WhatsApp rejects single-frame animated stickers, so hold the image over two frames.
+            encodeLadder(listOf(FrameData(frame, 500), FrameData(frame, 500)), outputFile, sourceFps = config.targetFps)
         } finally {
-            for (f in frames) {
-                if (!f.bitmap.isRecycled) f.bitmap.recycle()
+            frame.recycle()
+        }
+    }
+
+    private suspend fun animated(inputFile: File, outputFile: File, type: SourceType): StickerConversionResult = withContext(Dispatchers.IO) {
+        var frames: List<FrameData> = emptyList()
+        try {
+            frames = decodeFrames(inputFile, type)
+            if (frames.isEmpty()) return@withContext StickerConversionResult.Failed("No frames could be decoded.")
+            if (frames.size == 1) {
+                // A one-frame GIF or WebP is really a still image.
+                frames = listOf(frames[0], FrameData(frames[0].bitmap, frames[0].durationMs))
+            }
+            encodeLadder(frames, outputFile, sourceFps = config.targetFps)
+        } finally {
+            frames.map { it.bitmap }.distinct().forEach { if (!it.isRecycled) it.recycle() }
+        }
+    }
+
+    private suspend fun decodeFrames(file: File, type: SourceType): List<FrameData> = when (type) {
+        SourceType.TGS -> {
+            val composition = TgsDecoder.decode(file) ?: return emptyList()
+            FrameExtractor.extractFromLottie(composition, config.targetWidth, config.targetHeight, config.targetFps, config.maxDurationMs)
+        }
+        SourceType.WEBM -> normalize(WebmDecoder.decode(file, config.targetFps, config.maxDurationMs))
+        SourceType.GIF -> resample(GifDecoder.decode(context, file, config.targetWidth, config.maxDurationMs))
+        SourceType.ANIMATED_WEBP -> resample(AnimatedWebpDecoder.decode(file, config.targetWidth, config.maxDurationMs))
+        SourceType.STILL -> emptyList()
+    }
+
+    /** Re-times variable-delay frames onto the target fps clock; dropped bitmaps are recycled. */
+    private fun resample(frames: List<FrameData>): List<FrameData> {
+        if (frames.size < 2) return frames
+        val starts = frames.runningFold(0L) { acc, f -> acc + f.durationMs * 1000L }.dropLast(1)
+        val totalUs = frames.sumOf { it.durationMs.toLong() } * 1000L
+        val timeline = FrameTimingAdjuster.selectPresentationTimes(starts, config.targetFps, totalUs)
+        val byStart = starts.zip(frames).toMap()
+        val kept = timeline.mapNotNull { (pts, ms) -> byStart[pts]?.let { FrameData(it.bitmap, ms) } }
+        val keptBitmaps = kept.map { it.bitmap }.toSet()
+        frames.forEach { if (it.bitmap !in keptBitmaps) it.bitmap.recycle() }
+        return kept
+    }
+
+    private fun normalize(frames: List<FrameData>): List<FrameData> = frames.map {
+        FrameData(FrameNormalizer.normalizeToSubCanvas(it.bitmap, config.targetWidth, config.targetHeight), it.durationMs)
+    }
+
+    private fun encodeLadder(frames: List<FrameData>, outputFile: File, sourceFps: Int): StickerConversionResult {
+        for ((fps, quality) in config.animatedLadder) {
+            val step = FrameTimingAdjuster.decimateFps(frames, sourceFps, fps)
+            if (step.size < 2) continue
+            val bytes = encoder.encode(step.map { it.bitmap }.toTypedArray(), step.map { it.durationMs }.toIntArray(), quality)
+                ?: return StickerConversionResult.Failed("WebP encoder rejected the frames.")
+            if (bytes.size <= config.maxAnimatedSizeBytes) {
+                outputFile.writeBytes(bytes)
+                Log.i(TAG, "Encoded ${outputFile.name}: ${bytes.size / 1024} KB, ${step.size} frames, ${fps} fps, q$quality")
+                return WhatsAppStickerValidator.validateOutput(outputFile, isAnimated = true, config = config)
             }
         }
+        return StickerConversionResult.Failed("Animation is too complex to fit WhatsApp's 500 KB limit.")
+    }
+
+    companion object {
+        private const val TAG = "Tel2What:Engine"
+
+        fun detect(file: File): SourceType {
+            val head = ByteArray(21)
+            val read = FileInputStream(file).use { it.read(head) }
+            return when {
+                read >= 2 && head.startsWith(0x1F, 0x8B) -> SourceType.TGS
+                read >= 4 && head.startsWith(0x1A, 0x45, 0xDF, 0xA3) -> SourceType.WEBM
+                read >= 4 && head.ascii(0, 4) == "GIF8" -> SourceType.GIF
+                read >= 21 && isAnimatedWebp(head) -> SourceType.ANIMATED_WEBP
+                else -> SourceType.STILL
+            }
+        }
+
+        /** Extended WebP header (VP8X) with the animation flag set. */
+        private fun isAnimatedWebp(head: ByteArray) =
+            head.ascii(0, 4) == "RIFF" && head.ascii(8, 4) == "WEBP" && head.ascii(12, 4) == "VP8X" &&
+                (head[20].toInt() and 0x02) != 0
+
+        private fun ByteArray.startsWith(vararg bytes: Int) = bytes.indices.all { (this[it].toInt() and 0xFF) == bytes[it] }
+
+        private fun ByteArray.ascii(from: Int, length: Int) = String(this, from, length, Charsets.US_ASCII)
     }
 }

@@ -29,6 +29,7 @@
                 <ImageView
                     android:id="@+id/btnBack"
                     style="@style/Widget.Tel2What.ToolbarBackButton"
+                android:contentDescription="@string/cd_navigate_back"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -69,7 +70,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Downloading &amp; Converting"
+                    android:text="@string/conversion_heading"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -162,9 +163,9 @@
                 android:id="@+id/btnDownloadMore"
                 style="@style/Widget.Tel2What.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Download 30 More"
+                android:text="@string/conversion_next_batch_default"
                 android:textColor="?attr/colorOnSurface"
                 app:icon="@android:drawable/stat_sys_download"
                 app:iconGravity="textStart"
@@ -174,7 +175,7 @@
                 android:id="@+id/btnStop"
                 style="@style/Widget.Tel2What.OutlinedButton"
                 android:layout_width="wrap_content"
-                android:layout_height="50dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:contentDescription="@string/action_stop"
                 android:text="@string/action_stop"
@@ -192,7 +193,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:enabled="false"
-            android:text="Continue to Selection"
+            android:text="@string/conversion_continue"
             android:textSize="16sp" />
 
         <TextView
@@ -200,7 +201,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="Minimum 3 ready stickers required to continue"
+            android:text="@string/conversion_min_hint"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
     </LinearLayout>

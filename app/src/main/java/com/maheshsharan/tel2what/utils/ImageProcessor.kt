@@ -2,7 +2,6 @@ package com.maheshsharan.tel2what.utils
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.os.Build
 import java.io.File
 import java.io.FileOutputStream
 
@@ -18,7 +17,7 @@ object ImageProcessor {
         var originalBitmap: Bitmap? = null
         var normalizedBitmap: Bitmap? = null
         return try {
-            originalBitmap = BitmapFactory.decodeFile(inputFile.absolutePath) ?: return false
+            originalBitmap = com.maheshsharan.tel2what.engine.frame.StillImageDecoder.decode(inputFile, 512) ?: return false
             normalizedBitmap = com.maheshsharan.tel2what.engine.frame.FrameNormalizer.normalizeToSubCanvas(
                 originalBitmap,
                 TRAY_DIMENSION,
@@ -26,12 +25,7 @@ object ImageProcessor {
                 recycleOriginal = false
             )
 
-            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Bitmap.CompressFormat.WEBP_LOSSY
-            } else {
-                @Suppress("DEPRECATION")
-                Bitmap.CompressFormat.WEBP
-            }
+            val format = Bitmap.CompressFormat.WEBP_LOSSY
 
             var low = 10
             var high = 100

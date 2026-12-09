@@ -57,13 +57,11 @@ class StickerRepository(
         stickerDao.updateStickerStatusAndFile(stickerId, status, imageFile)
     }
 
-    suspend fun clearSelection(packId: String) {
-        stickerDao.clearSelection(packId)
+
+    suspend fun setSelection(packId: String, ids: List<Long>) {
+        stickerDao.setSelection(packId, ids)
     }
 
-    suspend fun setStickerSelected(stickerId: Long, isSelected: Boolean) {
-        stickerDao.setStickerSelected(stickerId, isSelected)
-    }
 
     suspend fun getSelectedReadyStickersForPackSync(packId: String): List<StickerEntity> {
         return stickerDao.getSelectedReadyStickersForPackSync(packId)
@@ -77,9 +75,10 @@ class StickerRepository(
         stickerDao.deletePack(packId)
     }
 
-    suspend fun deleteStickersForPack(packId: String) {
-        stickerDao.deleteStickersForPack(packId)
+    suspend fun deleteStickers(ids: List<Long>) {
+        if (ids.isNotEmpty()) stickerDao.deleteStickers(ids)
     }
+
 
     suspend fun getStickersForPackSync(packId: String): List<StickerEntity> {
         return stickerDao.getStickersForPackSync(packId)

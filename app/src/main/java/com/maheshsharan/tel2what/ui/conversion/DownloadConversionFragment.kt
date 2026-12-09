@@ -1,5 +1,7 @@
 package com.maheshsharan.tel2what.ui.conversion
 
+import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,14 +13,22 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
+import com.maheshsharan.tel2what.MainActivity
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentDownloadConversionBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
-import java.util.Locale
+import kotlinx.coroutines.flow.combine
 
 class DownloadConversionFragment : Fragment() {
+
+    private companion object {
+        const val KEY_NOTIFICATION_ASKED = "notification_permission_asked"
+        const val MIN_READY = 3
+        const val BATCH = 30
+    }
 
     private var _binding: FragmentDownloadConversionBinding? = null
     private val binding get() = _binding!!
@@ -26,133 +36,98 @@ class DownloadConversionFragment : Fragment() {
     private lateinit var viewModel: ConversionViewModel
     private var adapter: DownloadStickerAdapter? = null
 
-    private val requestNotificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentDownloadConversionBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(
-                    requireContext(),
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestNotificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-            }
+        val packName = arguments?.getString("packName")
+        if (packName == null) {
+            findNavController().navigateUp()
+            return
         }
+        val packTitle = arguments?.getString("packTitle").orEmpty().ifBlank { packName }
+        askNotificationPermissionOnce()
 
-        val appContainer = requireAppContainer()
-        viewModel = ViewModelProvider(
-            requireActivity(),
-            simpleViewModelFactory { ConversionViewModel(appContainer.conversionManager) }
-        )[ConversionViewModel::class.java]
-
+        val manager = requireAppContainer().conversionManager
+        viewModel = ViewModelProvider(this, simpleViewModelFactory { ConversionViewModel(manager) })[ConversionViewModel::class.java]
         adapter = DownloadStickerAdapter()
         binding.recyclerStickers.adapter = adapter
-
-        val packName = arguments?.getString("packName") ?: "Unknown"
-        val packTitle = arguments?.getString("packTitle") ?: "Sticker Pack"
         binding.txtPackTitle.text = packTitle
-        binding.errorBanner.btnErrorRetry.setOnClickListener {
-            viewModel.initAndStart(packName, packTitle, forceRestart = true)
+
+        viewModel.initAndStart(packName, packTitle) // no-op when this pack is already loaded
+
+        collectWithLifecycle(combine(viewModel.progressData, viewModel.stickers) { p, s -> p to s }) { (progress, stickers) ->
+            adapter?.submitList(stickers)
+            renderProgress(progress, stickers.isEmpty())
+            renderActions(progress)
         }
 
-        viewModel.initAndStart(packName, packTitle)
-
-        collectWithLifecycle(viewModel.progressData) { progress ->
-            val batchTotal = progress.batchTotal.coerceAtLeast(1)
-            val batchCompleted = progress.batchCompleted.coerceIn(0, batchTotal)
-
-            binding.progressBar.max = batchTotal
-            binding.progressBar.progress = batchCompleted
-
-            val percent = (batchCompleted * 100) / batchTotal
-            binding.txtPercent.text = "$percent%"
-
-            if (progress.isError) {
-                binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
-                binding.errorBanner.txtErrorMessage.text =
-                    progress.errorMessage.ifBlank { "Conversion failed. Please try again." }
-            } else {
-                binding.errorBanner.cardErrorBanner.visibility = View.GONE
-            }
-
-            binding.txtEtaSpeed.text = when {
-                progress.isError -> "Conversion paused"
-                progress.isStopped -> "Conversion stopped by user"
-                progress.isBatchFinished -> if (progress.isAllFinished) {
-                    "All stickers downloaded (${progress.readyCount} ready)"
-                } else {
-                    "Batch ready (${progress.readyCount} ready). Continue or download more."
-                }
-                progress.batchCompleted == 0 && progress.batchTotal > 0 -> "Starting conversion..."
-                else -> "${formatSpeed(progress.speedStickersPerSec)} • ETA ${formatEta(progress.etaSeconds)}"
-            }
-
-            binding.txtOverallProgress.text =
-                "Overall: ${progress.overallCompleted} / ${progress.overallTotal}"
-
-            val isConverting = !progress.isBatchFinished && !progress.isStopped && !progress.isError
-            binding.btnStop.visibility = if (isConverting) View.VISIBLE else View.GONE
-
-            binding.btnDownloadMore.isEnabled =
-                progress.isBatchFinished && !progress.isAllFinished && !progress.isError && !progress.isStopped
-
-            // Unified WhatsApp minimum: 3 stickers
-            binding.btnContinue.isEnabled =
-                progress.readyCount >= 3 && !progress.isError && (progress.isBatchFinished || progress.isStopped)
-        }
-
-        collectWithLifecycle(viewModel.stickers) { list ->
-            val showSkeleton = list.isEmpty() && !viewModel.progressData.value.isError
-            binding.skeletonGrid.skeletonStickerGrid.visibility = if (showSkeleton) View.VISIBLE else View.GONE
-            binding.recyclerStickers.visibility = if (showSkeleton) View.GONE else View.VISIBLE
-            adapter?.submitList(list)
-        }
-
-        binding.btnBack.setOnClickListener {
-            findNavController().navigateUp()
-        }
-
+        binding.btnBack.setOnClickListener { findNavController().navigateUp() }
+        binding.errorBanner.btnErrorRetry.setOnClickListener { viewModel.initAndStart(packName, packTitle, forceRestart = true) }
+        binding.btnStop.setOnClickListener { viewModel.stopConversion() }
         binding.btnDownloadMore.setOnClickListener {
-            viewModel.downloadNextBatch()
+            if (viewModel.progressData.value.isStopped) viewModel.initAndStart(packName, packTitle, forceRestart = true)
+            else viewModel.downloadNextBatch()
         }
-
-        binding.btnStop.setOnClickListener {
-            viewModel.stopConversion()
-        }
-
         binding.btnContinue.setOnClickListener {
-            val bundle = Bundle().apply {
-                putString("packName", packName)
-            }
-            findNavController().navigate(
-                R.id.action_downloadConversionFragment_to_stickerSelectionFragment,
-                bundle
-            )
+            navigateSafely(R.id.action_downloadConversionFragment_to_stickerSelectionFragment, Bundle().apply { putString("packName", packName) })
         }
     }
 
-    private fun formatEta(seconds: Long?): String {
-        if (seconds == null) return "--:--"
-        val s = seconds.coerceAtLeast(0)
-        return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
+    private fun renderProgress(progress: ConversionProgress, noStickersYet: Boolean) {
+        val loading = noStickersYet && !progress.isError && !progress.isBatchFinished
+        binding.skeletonGrid.skeletonStickerGrid.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.recyclerStickers.visibility = if (noStickersYet) View.GONE else View.VISIBLE
+
+        val batchTotal = progress.batchTotal.coerceAtLeast(1)
+        val batchDone = progress.batchCompleted.coerceIn(0, batchTotal)
+        binding.progressBar.max = batchTotal
+        binding.progressBar.progress = batchDone
+        binding.txtPercent.text = getString(R.string.percent, batchDone * 100 / batchTotal)
+        binding.txtOverallProgress.text =
+            resources.getQuantityString(R.plurals.conversion_overall, progress.overallTotal, progress.readyCount, progress.overallTotal)
+
+        binding.errorBanner.cardErrorBanner.visibility = if (progress.isError) View.VISIBLE else View.GONE
+        progress.errorRes?.let { binding.errorBanner.txtErrorMessage.setText(it) }
+        binding.txtEtaSpeed.text = statusText(progress)
     }
 
-    private fun formatSpeed(speed: Double): String {
-        if (!speed.isFinite() || speed <= 0.0) return "Speed --"
-        return String.format(Locale.US, "Speed %.1f st/s", speed)
+    private fun statusText(progress: ConversionProgress): String = when {
+        progress.isError -> getString(R.string.conversion_status_error)
+        progress.isStopped -> getString(R.string.conversion_status_stopped)
+        progress.isAllFinished -> resources.getQuantityString(R.plurals.conversion_status_done, progress.readyCount, progress.readyCount)
+        progress.isBatchFinished ->
+            resources.getQuantityString(R.plurals.conversion_status_batch_done, progress.readyCount, progress.readyCount)
+        else -> progress.etaSeconds?.takeIf { progress.batchCompleted > 0 }
+            ?.let { getString(R.string.conversion_status_eta, it / 60, it % 60) }
+            ?: getString(R.string.conversion_status_starting)
+    }
+
+    private fun renderActions(progress: ConversionProgress) {
+        val running = !progress.isBatchFinished && !progress.isError
+        binding.btnStop.visibility = if (running) View.VISIBLE else View.GONE
+        val remaining = progress.overallTotal - progress.overallCompleted
+        val canResume = progress.isStopped && remaining > 0
+        val canContinueBatch = progress.isBatchFinished && !progress.isAllFinished && !progress.isError && !progress.isStopped
+        binding.btnDownloadMore.visibility = if (canResume || canContinueBatch) View.VISIBLE else View.GONE
+        binding.btnDownloadMore.text =
+            if (canResume) getString(R.string.conversion_resume) else getString(R.string.conversion_next_batch, minOf(BATCH, remaining))
+        binding.btnContinue.isEnabled = progress.readyCount >= MIN_READY && !running
+    }
+
+    /** Asks for notifications once, so progress is visible when the user leaves the app. */
+    private fun askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = requireContext().getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_NOTIFICATION_ASKED, false)) return
+        prefs.edit().putBoolean(KEY_NOTIFICATION_ASKED, true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     override fun onDestroyView() {

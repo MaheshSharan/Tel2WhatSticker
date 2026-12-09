@@ -20,18 +20,11 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <ImageView
-                android:id="@+id/btnBack"
-                style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:layout_gravity="start"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorOnSurface" />
-
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="Settings"
+                android:layout_gravity="start"
+                android:text="@string/nav_settings"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -58,7 +51,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="4dp"
                 android:paddingBottom="8dp"
-                android:text="About"
+                android:text="@string/settings_about"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -80,7 +73,7 @@
                         android:layout_height="64dp"
                         android:layout_gravity="center"
                         android:contentDescription="@string/app_name"
-                        android:src="@drawable/ic_splash_logo" />
+                        android:src="@drawable/ic_logo" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -108,7 +101,7 @@
                         android:layout_gravity="center"
                         android:layout_marginTop="12dp"
                         android:gravity="center"
-                        android:text="Convert Telegram stickers to WhatsApp format.\nFast, offline, and privacy-focused."
+                        android:text="@string/settings_about_body"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -119,7 +112,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="4dp"
                 android:paddingBottom="8dp"
-                android:text="Developer"
+                android:text="@string/settings_developer"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -155,7 +148,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Contact Developer"
+                            android:text="@string/settings_source"
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -164,7 +157,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="github.com/MaheshSharan"
+                            android:text="@string/settings_source_url"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="13sp" />
                     </LinearLayout>
@@ -183,7 +176,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="4dp"
                 android:paddingBottom="8dp"
-                android:text="Legal"
+                android:text="@string/settings_legal"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -218,7 +211,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Privacy Policy"
+                                android:text="@string/settings_privacy"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp" />
 
@@ -257,7 +250,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Terms of Service"
+                                android:text="@string/settings_terms"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp" />
 
@@ -296,7 +289,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Open Source Licenses"
+                                android:text="@string/settings_licenses"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="15sp" />
 
@@ -316,7 +309,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:gravity="center"
-                android:text="No ads • No tracking • No data collection"
+                android:text="@string/settings_privacy_promise"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
@@ -325,7 +318,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Crafted by Mahesh Sharan"
+                android:text="@string/settings_credit"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 

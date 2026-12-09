@@ -1,16 +1,190 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tel2What</string>
-    <string name="app_tagline">Telegram to WhatsApp Stickers</string>
+    <string name="notification_channel_conversion">Sticker conversion</string>
+    <string name="notification_converting_title">Converting %1$s</string>
+    <plurals name="notification_converting_progress">
+        <item quantity="one">%1$d of %2$d sticker</item>
+        <item quantity="other">%1$d of %2$d stickers</item>
+    </plurals>
+    <string name="notification_converting_preparing">Preparing…</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_packs">My Packs</string>
+    <string name="nav_settings">Settings</string>
+    <string name="home_import_eyebrow">From Telegram</string>
+    <string name="home_import_title">Import a sticker pack</string>
+    <string name="home_import_subtitle">Paste a t.me/addstickers link. Static, animated and video stickers all work.</string>
+    <string name="home_manual_title">Create from your images</string>
+    <string name="home_manual_subtitle">Turn 3–30 photos or GIFs into a pack</string>
+    <string name="home_recent_title">Recent packs</string>
+    <string name="error_load_packs">Couldn\'t load your packs.</string>
+    <string name="storage_total_label">Space used by your packs</string>
+    <string name="storage_clear_cache">Clear cache</string>
+    <string name="storage_delete_all">Delete all</string>
+    <string name="storage_your_packs">Your packs</string>
+    <string name="storage_clear_cache_title">Clear cache?</string>
+    <string name="storage_clear_cache_message">Frees %1$s of temporary image data. Your packs are not affected.</string>
+    <string name="storage_cache_cleared">Cache cleared</string>
+    <string name="storage_delete_pack_title">Delete “%1$s”?</string>
+    <string name="storage_delete_pack_message">The converted stickers are removed from this device.</string>
+    <string name="storage_delete_all_title">Delete all packs?</string>
+    <string name="storage_delete_all_message">Every converted pack is removed from this device. This can\'t be undone.</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="cd_delete_named_pack">Delete %1$s</string>
+    <plurals name="pack_details">
+        <item quantity="one">%1$d sticker • %2$s</item>
+        <item quantity="other">%1$d stickers • %2$s</item>
+    </plurals>
+    <string name="selection_count">Selected: %1$d/%2$d</string>
+    <string name="selection_continue">Continue (%1$d)</string>
+    <string name="selection_select_all">Select all</string>
+    <string name="selection_clear">Clear selection</string>
+    <string name="selection_limit">Pack limit reached (%1$d)</string>
+    <string name="selection_kind_title">Switch pack type?</string>
+    <string name="selection_kind_to_animated">WhatsApp packs can\'t mix animated and still stickers. Selecting this one clears your still stickers.</string>
+    <string name="selection_kind_to_static">WhatsApp packs can\'t mix animated and still stickers. Selecting this one clears your animated stickers.</string>
+    <string name="selection_kind_switch">Switch</string>
+    <string name="state_selected">Selected</string>
+    <string name="state_not_selected">Not selected</string>
+    <string name="status_downloading">Downloading</string>
+    <string name="status_converting">Converting</string>
+    <string name="status_stopped">Stopped</string>
+    <string name="status_failed">Failed</string>
+    <string name="pack_type_animated">Animated</string>
+    <string name="pack_type_static">Still</string>
+    <string name="cd_pack_named">%1$s sticker pack</string>
+    <string name="cd_converted">Converted</string>
+    <string name="cd_sticker_number">Sticker %1$d</string>
+    <string name="manual_count">%1$d / %2$d</string>
+    <string name="manual_processing">Creating pack…</string>
+    <string name="manual_create_pack">Create pack</string>
+    <string name="manual_limit_reached">Pack limit is %1$d. Extra images were skipped.</string>
+    <plurals name="manual_not_enough">
+        <item quantity="one">Only %1$d image could be converted. WhatsApp needs at least 3.</item>
+        <item quantity="other">Only %1$d images could be converted. WhatsApp needs at least 3.</item>
+    </plurals>
+    <string name="manual_failed">Something went wrong while creating the pack. Please try again.</string>
+    <string name="manual_pack_name">My pack %1$d</string>
+    <string name="manual_pack_publisher">Me</string>
+    <plurals name="manual_add_more">
+        <item quantity="one">Add %1$d more image. WhatsApp needs at least 3.</item>
+        <item quantity="other">Add %1$d more images. WhatsApp needs at least 3.</item>
+    </plurals>
+    <string name="tray_custom_failed">That image couldn\'t be used as an icon. Try another one.</string>
+    <string name="tray_save_failed">Couldn\'t save the tray icon. Please try again.</string>
+    <string name="export_added">Pack added to WhatsApp</string>
+    <string name="export_rejected">WhatsApp couldn\'t add this pack: %1$s</string>
+    <plurals name="export_summary_ready">
+        <item quantity="one">%1$d sticker • %2$s • Ready for WhatsApp</item>
+        <item quantity="other">%1$d stickers • %2$s • Ready for WhatsApp</item>
+    </plurals>
+    <plurals name="export_summary_invalid">
+        <item quantity="one">%1$d sticker • %2$s • Select 3 to 30 stickers to export</item>
+        <item quantity="other">%1$d stickers • %2$s • Select 3 to 30 stickers to export</item>
+    </plurals>
+    <string name="export_name_required">Enter a pack name</string>
+    <string name="export_author_required">Enter an author name</string>
+    <plurals name="export_too_long">
+        <item quantity="one">Use at most %1$d character</item>
+        <item quantity="other">Use at most %1$d characters</item>
+    </plurals>
+    <string name="export_save_failed">Couldn\'t save the pack details. Please try again.</string>
+    <string name="export_no_whatsapp">WhatsApp isn\'t installed on this device.</string>
+    <string name="import_fetch">Find pack</string>
+    <string name="import_convert_first">Convert first %1$d</string>
+    <string name="import_convert_all">Convert all %1$d</string>
+    <string name="import_open_pack">Open pack</string>
+    <string name="import_resume">Continue converting</string>
+    <plurals name="import_existing_progress">
+        <item quantity="one">%1$d of %2$d sticker converted</item>
+        <item quantity="other">%1$d of %2$d stickers converted</item>
+    </plurals>
+    <string name="import_enter_link">Paste a Telegram sticker pack link</string>
+    <string name="import_clipboard_empty">Clipboard is empty</string>
+    <plurals name="import_sticker_count">
+        <item quantity="one">%1$d sticker</item>
+        <item quantity="other">%1$d stickers</item>
+    </plurals>
+    <string name="percent">%1$d%%</string>
+    <string name="conversion_heading">Converting for WhatsApp</string>
+    <plurals name="conversion_overall">
+        <item quantity="one">%1$d of %2$d sticker ready</item>
+        <item quantity="other">%1$d of %2$d stickers ready</item>
+    </plurals>
+    <string name="conversion_failed">Conversion failed. Check your connection and try again.</string>
+    <string name="conversion_status_error">Paused because of an error</string>
+    <string name="conversion_status_stopped">Stopped. Converted stickers are kept.</string>
+    <plurals name="conversion_status_done">
+        <item quantity="one">All done. %1$d sticker ready.</item>
+        <item quantity="other">All done. %1$d stickers ready.</item>
+    </plurals>
+    <plurals name="conversion_status_batch_done">
+        <item quantity="one">%1$d sticker ready. Continue, or convert more.</item>
+        <item quantity="other">%1$d stickers ready. Continue, or convert more.</item>
+    </plurals>
+    <string name="conversion_status_starting">Starting…</string>
+    <string name="conversion_status_eta">Time remaining: %1$d:%2$02d</string>
+    <string name="conversion_resume">Resume</string>
+    <string name="conversion_next_batch">Convert next %1$d</string>
+    <string name="conversion_next_batch_default">Convert more</string>
+    <string name="conversion_continue">Choose stickers</string>
+    <string name="conversion_min_hint">At least 3 stickers must be ready to continue</string>
+    <string name="nav_label_onboarding">Welcome</string>
+    <string name="nav_label_selection">Choose stickers</string>
+    <string name="export_title">Add to WhatsApp</string>
+    <string name="export_details">Pack details</string>
+    <string name="export_pack_name">Pack name</string>
+    <string name="export_author">Author</string>
+    <string name="export_add">Add to WhatsApp</string>
+    <string name="manual_title">Create from images</string>
+    <string name="manual_add">Add images</string>
+    <string name="manual_add_hint">Photos, PNG, WebP or GIF • 3 to 30</string>
+    <string name="manual_selected">Selected</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">Turns Telegram sticker packs and your own images into WhatsApp stickers, right on your phone.</string>
+    <string name="settings_developer">Developer</string>
+    <string name="settings_source">Source code</string>
+    <string name="settings_source_url">github.com/MaheshSharan/Tel2WhatSticker</string>
+    <string name="settings_legal">Legal</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_terms">Terms of service</string>
+    <string name="settings_licenses">Open source licenses</string>
+    <string name="settings_privacy_promise">No ads. No tracking. Stickers are converted on your device.</string>
+    <string name="settings_credit">Made by Mahesh Sharan</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_no_browser">No app can open this link</string>
+    <string name="selection_rule">3–30 per pack, all animated or all still</string>
+    <string name="import_title">Import from Telegram</string>
+    <string name="import_heading">Import a sticker pack</string>
+    <string name="import_subtitle">Paste a t.me/addstickers link or the pack name. You can also share a link from Telegram to this app.</string>
+    <string name="import_link_label">Pack link</string>
+    <string name="import_link_hint">https://t.me/addstickers/…</string>
+    <string name="import_terms">By importing, you agree to the Terms of service.</string>
+    <string name="tray_title">Tray icon</string>
+    <string name="tray_subtitle">WhatsApp shows this icon for your pack in the sticker tab.</string>
+    <string name="tray_custom">Use my own image</string>
+    <string name="tray_from_pack">Or pick a sticker</string>
+    <string name="onboarding_title_1">Import in seconds</string>
+    <string name="onboarding_body_1">Paste any Telegram sticker pack link, or share it to Tel2What straight from Telegram.</string>
+    <string name="onboarding_title_2">Private by design</string>
+    <string name="onboarding_body_2">Stickers are downloaded once and converted on your phone. Nothing is uploaded.</string>
+    <string name="onboarding_title_3">Ready for WhatsApp</string>
+    <string name="onboarding_body_3">Pick up to 30 stickers, choose an icon, and add the pack to WhatsApp in one tap.</string>
+    <string name="error_pack_not_found">Pack not found. Check the link and make sure the pack is public.</string>
+    <string name="error_offline">You\'re offline. Connect to the internet and try again.</string>
+    <string name="error_network">Couldn\'t reach Telegram. Please try again.</string>
+    <string name="error_service_unavailable">Telegram import is unavailable right now. Please try again later.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_invalid_link">That doesn\'t look like a sticker pack link. It should look like t.me/addstickers/name</string>
+    <string name="error_empty_pack">This sticker pack is empty.</string>
 
     <!-- Accessibility Content Descriptions -->
     <string name="cd_navigate_back">Navigate back</string>
-    <string name="cd_storage_management">Storage management</string>
     <string name="cd_pack_icon">Sticker pack tray icon</string>
     <string name="cd_sticker_preview">Sticker preview</string>
     <string name="cd_selected_badge">Selected sticker</string>
     <string name="cd_remove_sticker">Remove sticker</string>
-    <string name="cd_clear_pack_cache">Clear pack cache</string>
     <string name="cd_delete_pack">Delete pack</string>
     <string name="cd_external_link">Open external link</string>
     <string name="cd_onboarding_illustration">Onboarding illustration</string>
@@ -27,7 +201,7 @@
 
     <!-- WhatsApp Rules -->
     <string name="rule_pack_limits">WhatsApp rules: 3–30 stickers per pack • Static or Animated only (no mixing)</string>
-    <string name="rule_manual_limits">Select 3–30 images (PNG, JPG, WEBP) • 512×512 ≤100 KB</string>
+    <string name="rule_manual_limits">Pick 3–30 images or GIFs. They are resized to 512×512 automatically.</string>
     <string name="rule_tray_limits">Tray icon: 96×96 WebP • ≤50 KB • Transparent background supported</string>
     <string name="rule_telegram_batch">Downloads in batches of 30 • Minimum 3 stickers required</string>
 

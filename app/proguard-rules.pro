@@ -43,6 +43,13 @@
 -keepattributes *Annotation*, InnerClasses
 -keepattributes Signature, Exception
 
+# Strip verbose/debug/info logging from release builds (keeps warnings and errors).
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+
 # Keep line numbers for debugging stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

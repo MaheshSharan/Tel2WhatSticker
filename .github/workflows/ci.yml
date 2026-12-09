@@ -24,6 +24,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       
+      - name: Run static analysis
+        run: ./gradlew detekt
+
       - name: Run lint checks
         run: ./gradlew lintDebug
       

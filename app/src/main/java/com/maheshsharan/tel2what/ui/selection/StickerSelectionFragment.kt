@@ -4,14 +4,16 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentStickerSelectionBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 
@@ -22,103 +24,80 @@ class StickerSelectionFragment : Fragment() {
 
     private lateinit var viewModel: SelectionViewModel
     private var adapter: SelectableStickerAdapter? = null
+    private var dialog: AlertDialog? = null
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentStickerSelectionBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        val packName = arguments?.getString("packName") ?: return
+        val packName = arguments?.getString("packName")
+        if (packName == null) {
+            findNavController().navigateUp()
+            return
+        }
         val appContainer = requireAppContainer()
-        viewModel = ViewModelProvider(
-            this,
-            simpleViewModelFactory { SelectionViewModel(appContainer.repository) }
-        )[SelectionViewModel::class.java]
+        viewModel = ViewModelProvider(this, simpleViewModelFactory { SelectionViewModel(appContainer.repository) })[SelectionViewModel::class.java]
 
         binding.rulesBanner.txtRulesText.setText(R.string.rule_pack_limits)
         binding.emptySelection.txtEmptyTitle.setText(R.string.empty_selection_title)
         binding.emptySelection.txtEmptySubtitle.setText(R.string.empty_selection_subtitle)
-        binding.skeletonGrid.skeletonStickerGrid.visibility = View.VISIBLE
-        binding.recyclerStickers.visibility = View.GONE
 
-        adapter = SelectableStickerAdapter { stickerId ->
-            viewModel.toggleSelection(stickerId)
-        }
+        adapter = SelectableStickerAdapter { viewModel.toggle(it) }
         binding.recyclerStickers.adapter = adapter
 
-        collectWithLifecycle(viewModel.stickers) { items ->
-            binding.skeletonGrid.skeletonStickerGrid.visibility = View.GONE
-            binding.emptySelection.stateEmptyContainer.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-            binding.recyclerStickers.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
-            adapter?.submitList(items)
-        }
+        collectWithLifecycle(viewModel.state) { state ->
+            binding.skeletonGrid.skeletonStickerGrid.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+            val empty = !state.isLoading && state.stickers.isEmpty()
+            binding.emptySelection.stateEmptyContainer.visibility = if (empty) View.VISIBLE else View.GONE
+            binding.recyclerStickers.visibility = if (state.stickers.isNotEmpty()) View.VISIBLE else View.GONE
+            adapter?.submitList(state.stickers)
 
-        collectWithLifecycle(viewModel.selectedCount) { count ->
-            binding.txtSelectionCount.text = "$count / 30 selected"
-            binding.btnContinue.text = "Continue ($count)"
-            binding.btnContinue.isEnabled = count in 3..30
-            binding.btnSelectAll.text = if (count > 0) "Deselect All" else "Select All"
+            val count = state.selectedCount
+            binding.txtSelectionCount.text = getString(R.string.selection_count, count, SelectionViewModel.MAX_STICKERS)
+            binding.btnContinue.text = getString(R.string.selection_continue, count)
+            binding.btnContinue.isEnabled = count in SelectionViewModel.MIN_STICKERS..SelectionViewModel.MAX_STICKERS
+            binding.btnSelectAll.isEnabled = state.stickers.isNotEmpty()
+            binding.btnSelectAll.setText(if (count > 0) R.string.selection_clear else R.string.selection_select_all)
         }
 
         collectWithLifecycle(viewModel.events) { event ->
             when (event) {
-                is SelectionEvent.ShowMixedPackPrompt -> {
-                    val message = if (event.targetIsAnimated) {
-                        "Selecting this animated sticker will deselect all currently selected static stickers. Proceed?"
-                    } else {
-                        "Selecting this static sticker will deselect all currently selected animated stickers. Proceed?"
-                    }
-                    MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Select one category only")
-                        .setMessage(message)
-                        .setPositiveButton("Yes") { _, _ ->
-                            viewModel.forceToggleSelection(event.stickerId, event.targetIsAnimated)
-                        }
-                        .setNegativeButton("No", null)
-                        .show()
-                }
+                is SelectionEvent.ShowMixedPackPrompt -> showSwitchKindDialog(event)
+                SelectionEvent.LimitReached ->
+                    Snackbar.make(binding.root, getString(R.string.selection_limit, SelectionViewModel.MAX_STICKERS), Snackbar.LENGTH_SHORT).show()
             }
         }
 
-        viewModel.loadStickers(packName)
-
-        binding.btnSelectAll.setOnClickListener {
-            viewModel.toggleSelectAllOrNone()
-        }
-
-        binding.btnBack.setOnClickListener {
-            findNavController().navigateUp()
-        }
-
+        viewModel.load(packName)
+        binding.btnSelectAll.setOnClickListener { viewModel.toggleSelectAll() }
+        binding.btnBack.setOnClickListener { findNavController().navigateUp() }
         binding.btnContinue.setOnClickListener {
-            val selectedIds = viewModel.getSelectedStickerIds()
-            if (selectedIds.size in 3..30) {
-                val bundle = Bundle().apply {
+            navigateSafely(
+                R.id.action_stickerSelectionFragment_to_trayIconSelectionFragment,
+                Bundle().apply {
                     putString("packName", packName)
-                    putLongArray("selectedIds", selectedIds.toLongArray())
+                    putLongArray("selectedIds", viewModel.selectedIds())
                 }
-                findNavController().navigate(
-                    R.id.action_stickerSelectionFragment_to_trayIconSelectionFragment,
-                    bundle
-                )
-            } else {
-                Toast.makeText(
-                    requireContext(),
-                    "You must select between 3 and 30 stickers",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+            )
         }
     }
 
+    private fun showSwitchKindDialog(event: SelectionEvent.ShowMixedPackPrompt) {
+        dialog?.dismiss()
+        dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.selection_kind_title)
+            .setMessage(if (event.targetIsAnimated) R.string.selection_kind_to_animated else R.string.selection_kind_to_static)
+            .setPositiveButton(R.string.selection_kind_switch) { _, _ -> viewModel.switchKindAndSelect(event.stickerId, event.targetIsAnimated) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
     override fun onDestroyView() {
+        dialog?.dismiss()
+        dialog = null
         binding.recyclerStickers.adapter = null
         adapter = null
         _binding = null

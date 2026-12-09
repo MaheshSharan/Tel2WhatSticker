@@ -5,6 +5,35 @@ All notable changes to Tel2What - Telegram to WhatsApp Sticker Converter will be
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-07
+
+### Added
+- Transparent video stickers: WebM alpha channel is now decoded (own Matroska demuxer + second VP9 decode pass); previously every video sticker got a black background.
+- Animated GIFs in manual upload become animated stickers.
+- Resume: re-opening a partly converted pack continues where it stopped and retries failed stickers.
+- Share a pack link from Telegram (or open a t.me/addstickers link) straight into the app.
+- Bottom navigation tabs for Home, My Packs and Settings; tap a pack in My Packs to open it.
+- System splash screen, edge-to-edge layout, predictive back, photo picker (no storage permission).
+
+### Changed
+- Animated quality: frames rendered at 20 fps and encoded quality-first (85 → 25) with libwebp method 4 and sharp YUV, stepping fps down only when a sticker would exceed 500 KB.
+- Static stickers try lossless WebP first, then the highest lossy quality that fits 100 KB.
+- Large or rotated photos are decoded at sticker size with EXIF orientation applied.
+- WhatsApp refreshes an edited pack: image_data_version is bumped on every export.
+- Target SDK 36 (Android 16), AGP 8.10, Gradle 8.11; release builds shrink resources and strip debug logs.
+
+### Fixed
+- Native encoder read premultiplied pixels as straight alpha, darkening semi-transparent edges.
+- TGS loops repeated their first frame at the end of every cycle.
+- Build failure in the native bridge (missing semicolons).
+- Stopping a conversion could not be resumed; workers kept running after Stop or after switching packs.
+- Re-entering the conversion screen re-inserted the whole pack.
+- Possible crash when the foreground service was stopped right after starting.
+- Lost navigation events, double-tap navigation crashes, duplicate manual packs on back navigation.
+- Selection was reset every time a pack was reopened.
+- Deleting a pack while it was converting; "Clear cache" deleting in-progress downloads.
+- Low-contrast secondary text and bottom navigation colours.
+
 ## [1.1.4] - 2026-07-19
 
 ### Added

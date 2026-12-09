@@ -23,6 +23,7 @@
             <ImageView
                 android:id="@+id/btnBack"
                 style="@style/Widget.Tel2What.ToolbarBackButton"
+                android:contentDescription="@string/cd_navigate_back"
                 android:layout_gravity="start"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="?attr/colorOnSurface" />
@@ -31,7 +32,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:text="Export to WhatsApp"
+                android:text="@string/export_title"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -83,7 +84,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Pack Details"
+                            android:text="@string/export_details"
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -113,7 +114,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:hint="Pack Name"
+                android:hint="@string/export_pack_name"
                 app:counterEnabled="true"
                 app:counterMaxLength="128"
                 app:errorEnabled="true">
@@ -134,7 +135,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="Author Name"
+                android:hint="@string/export_author"
                 app:counterEnabled="true"
                 app:counterMaxLength="128"
                 app:errorEnabled="true">
@@ -165,7 +166,7 @@
             style="@style/Widget.Tel2What.PrimaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Add to WhatsApp"
+            android:text="@string/export_add"
             android:textSize="16sp" />
     </LinearLayout>
 

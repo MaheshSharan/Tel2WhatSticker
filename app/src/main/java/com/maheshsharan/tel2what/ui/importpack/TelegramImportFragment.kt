@@ -1,211 +1,181 @@
 package com.maheshsharan.tel2what.ui.importpack
 
 import android.content.ClipboardManager
-import android.content.Context
-import android.content.res.Configuration
-import android.graphics.Color
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
+import android.view.inputmethod.EditorInfo
+import androidx.core.content.getSystemService
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
+import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentTelegramImportBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.loadStickerFile
+import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
-import com.maheshsharan.tel2what.ui.custom.ShimmerDrawable
-import java.io.File
 
 class TelegramImportFragment : Fragment() {
+
+    companion object {
+        /** Optional argument: a link shared to the app or opened from a t.me URL. */
+        const val ARG_LINK = "link"
+        private const val BATCH = 30
+        private const val TERMS_URL = "https://maheshsharan.github.io/Tel2WhatSticker/terms-of-service.html"
+    }
 
     private var _binding: FragmentTelegramImportBinding? = null
     private val binding get() = _binding!!
 
     private lateinit var viewModel: TelegramImportViewModel
-    private var activeShimmer: ShimmerDrawable? = null
+    private var settingTextFromCode = false
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentTelegramImportBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         val appContainer = requireAppContainer()
-        viewModel = ViewModelProvider(
-            this,
-            simpleViewModelFactory { TelegramImportViewModel(appContainer.repository) }
-        )[TelegramImportViewModel::class.java]
+        viewModel = ViewModelProvider(this, simpleViewModelFactory { TelegramImportViewModel(appContainer.repository) })[TelegramImportViewModel::class.java]
 
-        binding.cardPreview.visibility = View.GONE
         binding.rulesBanner.txtRulesText.setText(R.string.rule_telegram_batch)
-
-        binding.btnBack.setOnClickListener {
-            findNavController().navigateUp()
-        }
-
-        binding.layoutStickerLink.setEndIconOnClickListener {
-            val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = clipboard.primaryClip
-            val pasteData = if (clip != null && clip.itemCount > 0) {
-                clip.getItemAt(0)?.text?.toString()
+        binding.btnBack.setOnClickListener { findNavController().navigateUp() }
+        binding.layoutStickerLink.setEndIconOnClickListener { pasteFromClipboard() }
+        binding.etStickerLink.doAfterTextChanged { if (!settingTextFromCode) viewModel.reset() }
+        binding.etStickerLink.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO) {
+                fetchFromInput()
+                true
             } else {
-                null
-            }
-
-            if (!pasteData.isNullOrBlank()) {
-                binding.etStickerLink.setText(pasteData)
-                binding.layoutStickerLink.error = null
-                viewModel.fetchPackMetadata(pasteData)
-            } else {
-                Toast.makeText(requireContext(), "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                false
             }
         }
-
-        binding.etStickerLink.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                val text = binding.etStickerLink.text?.toString().orEmpty()
-                if (text.isNotBlank()) {
-                    viewModel.fetchPackMetadata(text)
-                }
-            }
+        binding.errorBanner.btnErrorRetry.setOnClickListener { fetchFromInput() }
+        binding.txtTerms.setOnClickListener {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TERMS_URL))) }
         }
 
-        val fetchClickListener = View.OnClickListener {
-            val text = binding.etStickerLink.text?.toString().orEmpty()
-            if (text.isNotBlank()) {
-                binding.layoutStickerLink.error = null
-                viewModel.fetchPackMetadata(text)
-            } else {
-                binding.layoutStickerLink.error = "Please enter a valid Telegram link"
-            }
+        collectWithLifecycle(viewModel.state) { render(it) }
+
+        // A shared or opened link fetches immediately, once.
+        val sharedLink = arguments?.getString(ARG_LINK)
+        if (savedInstanceState == null && !sharedLink.isNullOrBlank()) {
+            setInput(sharedLink)
+            viewModel.fetch(sharedLink)
         }
-        binding.btnAction.setOnClickListener(fetchClickListener)
-        binding.errorBanner.btnErrorRetry.setOnClickListener(fetchClickListener)
+    }
 
-        collectWithLifecycle(viewModel.importState) { state ->
-            binding.progressLoading.visibility = View.GONE
-            binding.cardPreviewSkeleton.visibility = View.GONE
-            binding.errorBanner.cardErrorBanner.visibility = View.GONE
-            binding.btnAction.isEnabled = true
-            binding.btnAction.alpha = 1f
-            binding.layoutStickerLink.error = null
+    private fun render(state: ImportState) {
+        val loading = state is ImportState.Loading
+        binding.progressLoading.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.cardPreviewSkeleton.visibility = if (loading) View.VISIBLE else View.GONE
+        binding.cardPreview.visibility = if (state is ImportState.Ready || state is ImportState.Existing) View.VISIBLE else View.GONE
+        binding.errorBanner.cardErrorBanner.visibility = if (state is ImportState.Error) View.VISIBLE else View.GONE
+        binding.btnAction.isEnabled = !loading
 
-            when (state) {
-                is ImportState.Idle -> {
-                    stopShimmer()
-                    binding.cardPreview.visibility = View.GONE
-                    binding.btnAction.text = "Fetch Details"
-                    binding.btnAction.setOnClickListener(fetchClickListener)
+        when (state) {
+            ImportState.Idle, ImportState.Loading -> {
+                binding.btnAction.text = if (loading) "" else getString(R.string.import_fetch)
+                binding.btnAction.setOnClickListener { fetchFromInput() }
+            }
+            is ImportState.Error -> {
+                binding.errorBanner.txtErrorMessage.setText(state.messageRes)
+                binding.btnAction.setText(R.string.import_fetch)
+                binding.btnAction.setOnClickListener { fetchFromInput() }
+            }
+            is ImportState.Ready -> renderReady(state)
+            is ImportState.Existing -> renderExisting(state)
+        }
+    }
+
+    private fun renderReady(state: ImportState.Ready) {
+        val total = state.stickerSet.stickers.size
+        binding.txtPackTitle.text = state.stickerSet.title
+        binding.txtPackStickerCount.text = resources.getQuantityString(R.plurals.import_sticker_count, total, total)
+        binding.btnAction.text = if (total > BATCH) getString(R.string.import_convert_first, BATCH) else getString(R.string.import_convert_all, total)
+        if (state.previewUrl != null) {
+            Glide.with(this).load(state.previewUrl).dontAnimate().centerCrop().into(binding.imgPreviewThumb)
+        } else {
+            binding.imgPreviewThumb.setImageResource(R.drawable.ic_empty_packs)
+        }
+        binding.btnAction.setOnClickListener {
+            navigateSafely(
+                R.id.action_telegramImportFragment_to_downloadConversionFragment,
+                Bundle().apply {
+                    putString("packName", state.stickerSet.name)
+                    putString("packTitle", state.stickerSet.title)
                 }
-                is ImportState.Loading -> {
-                    stopShimmer()
-                    binding.cardPreview.visibility = View.GONE
-                    binding.cardPreviewSkeleton.visibility = View.VISIBLE
-                    binding.btnAction.text = ""
-                    binding.btnAction.isEnabled = false
-                    binding.btnAction.alpha = 0.5f
-                    binding.progressLoading.visibility = View.VISIBLE
-                }
-                is ImportState.Success -> {
-                    binding.cardPreview.visibility = View.VISIBLE
-                    binding.btnAction.text = "Download First 30 (${state.stickerSet.stickers.size} total)"
-                    binding.txtPackTitle.text = state.stickerSet.title
-                    binding.txtPackStickerCount.text = "${state.stickerSet.stickers.size} Stickers total"
+            )
+        }
+    }
 
-                    val shimmer = getOrStartShimmer()
-                    val previewUrl = state.previewUrl
-                    if (!previewUrl.isNullOrEmpty()) {
-                        Glide.with(this)
-                            .load(previewUrl)
-                            .placeholder(shimmer)
-                            .error(android.R.drawable.ic_menu_gallery)
-                            .centerCrop()
-                            .into(binding.imgPreviewThumb)
-                    } else {
-                        binding.imgPreviewThumb.setImageDrawable(shimmer)
+    private fun renderExisting(state: ImportState.Existing) {
+        binding.txtPackTitle.text = state.title
+        binding.txtPackStickerCount.text = if (state.total != null) {
+            resources.getQuantityString(R.plurals.import_existing_progress, state.total, state.readyCount, state.total)
+        } else {
+            resources.getQuantityString(R.plurals.import_sticker_count, state.readyCount, state.readyCount)
+        }
+        if (state.trayImageFile.isNotEmpty()) binding.imgPreviewThumb.loadStickerFile(state.trayImageFile)
+        else binding.imgPreviewThumb.setImageResource(R.drawable.ic_empty_packs)
+        if (state.isComplete) {
+            binding.btnAction.setText(R.string.import_open_pack)
+            binding.btnAction.setOnClickListener {
+                navigateSafely(R.id.action_telegramImportFragment_to_stickerSelectionFragment, Bundle().apply { putString("packName", state.packId) })
+            }
+        } else {
+            binding.btnAction.setText(R.string.import_resume)
+            binding.btnAction.setOnClickListener {
+                navigateSafely(
+                    R.id.action_telegramImportFragment_to_downloadConversionFragment,
+                    Bundle().apply {
+                        putString("packName", state.packId)
+                        putString("packTitle", state.title)
                     }
-
-                    binding.btnAction.setOnClickListener {
-                        val bundle = Bundle().apply {
-                            putString("packName", state.stickerSet.name)
-                            putString("packTitle", state.stickerSet.title)
-                            putInt("totalStickers", state.stickerSet.stickers.size)
-                        }
-                        findNavController().navigate(
-                            R.id.action_telegramImportFragment_to_downloadConversionFragment,
-                            bundle
-                        )
-                    }
-                }
-                is ImportState.AlreadyDownloaded -> {
-                    binding.cardPreview.visibility = View.VISIBLE
-                    binding.btnAction.text = "Open Pack"
-                    binding.txtPackTitle.text = state.packTitle
-                    binding.txtPackStickerCount.text = "${state.stickerCount} Stickers saved"
-
-                    if (state.trayImageFile.isNotEmpty()) {
-                        val shimmer = getOrStartShimmer()
-                        Glide.with(this)
-                            .load(File(state.trayImageFile))
-                            .placeholder(shimmer)
-                            .error(android.R.drawable.ic_menu_gallery)
-                            .centerCrop()
-                            .into(binding.imgPreviewThumb)
-                    } else {
-                        stopShimmer()
-                        binding.imgPreviewThumb.setImageResource(android.R.drawable.ic_menu_gallery)
-                    }
-
-                    binding.btnAction.setOnClickListener {
-                        val bundle = Bundle().apply {
-                            putString("packName", state.packId)
-                        }
-                        findNavController().navigate(R.id.stickerSelectionFragment, bundle)
-                    }
-                }
-                is ImportState.Error -> {
-                    stopShimmer()
-                    binding.cardPreview.visibility = View.GONE
-                    binding.btnAction.text = "Fetch Details"
-                    binding.errorBanner.cardErrorBanner.visibility = View.VISIBLE
-                    binding.errorBanner.txtErrorMessage.text = state.message
-                    binding.btnAction.setOnClickListener(fetchClickListener)
-                }
+                )
             }
         }
     }
 
-    private fun getOrStartShimmer(): ShimmerDrawable {
-        val current = activeShimmer
-        if (current != null) return current
-        val isDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val base = if (isDark) Color.parseColor("#1C1C1C") else Color.parseColor("#E0E0E0")
-        val highlight = if (isDark) Color.parseColor("#2D2D2D") else Color.parseColor("#F5F5F5")
-        return ShimmerDrawable().apply {
-            setColors(base, highlight)
-            start()
-        }.also { activeShimmer = it }
+    private fun fetchFromInput() {
+        val text = binding.etStickerLink.text?.toString().orEmpty()
+        if (text.isBlank()) {
+            binding.layoutStickerLink.error = getString(R.string.import_enter_link)
+            return
+        }
+        binding.layoutStickerLink.error = null
+        viewModel.fetch(text)
     }
 
-    private fun stopShimmer() {
-        activeShimmer?.stop()
-        activeShimmer = null
+    private fun pasteFromClipboard() {
+        val clip = requireContext().getSystemService<ClipboardManager>()?.primaryClip
+        val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(requireContext())?.toString()
+        if (text.isNullOrBlank()) {
+            Snackbar.make(binding.root, R.string.import_clipboard_empty, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        setInput(text.trim())
+        viewModel.fetch(text)
+    }
+
+    private fun setInput(text: String) {
+        settingTextFromCode = true
+        binding.etStickerLink.setText(text)
+        binding.etStickerLink.setSelection(text.length)
+        settingTextFromCode = false
     }
 
     override fun onDestroyView() {
-        stopShimmer()
         Glide.with(this).clear(binding.imgPreviewThumb)
         _binding = null
         super.onDestroyView()

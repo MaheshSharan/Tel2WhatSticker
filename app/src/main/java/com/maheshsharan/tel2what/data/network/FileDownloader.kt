@@ -1,79 +1,49 @@
 package com.maheshsharan.tel2what.data.network
 
-import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 
-class FileDownloader(
-    private val client: OkHttpClient = OkHttpClient()
-) {
+/** Streams a URL to a file. Writes to a temp file first so a failed download never leaves a partial file. */
+class FileDownloader(private val client: OkHttpClient) {
 
-    /**
-     * Downloads a file from the provided URL to the specific destination File.
-     * @param url The direct download URL.
-     * @param destFile The destination file where binary stream will be saved.
-     * @return Boolean true if successful, false otherwise.
-     */
+    private companion object {
+        // Telegram bots can only download files up to 20 MB; anything bigger is not a sticker.
+        const val MAX_BYTES = 20L * 1024 * 1024
+    }
+
     suspend fun downloadFile(url: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
-        Log.i("Tel2What:FileDownloader", "Starting download to ${destFile.name}")
-        
-        val request = Request.Builder()
-            .url(url)
-            .build()
-
+        destFile.parentFile?.mkdirs()
+        val temp = File(destFile.path + ".part")
         try {
-            client.newCall(request).execute().use { response ->
-                Log.i("Tel2What:FileDownloader", "Response code: ${response.code}")
-                Log.i("Tel2What:FileDownloader", "Response successful: ${response.isSuccessful}")
-                
-                if (!response.isSuccessful) {
-                    Log.e("Tel2What:FileDownloader", "Download failed with HTTP ${response.code}: ${response.message}")
-                    return@withContext false
-                }
-                
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 val body = response.body
-                if (body == null) {
-                    Log.e("Tel2What:FileDownloader", "Response body is null")
-                    return@withContext false
-                }
-                
-                val contentLength = body.contentLength()
-                Log.i("Tel2What:FileDownloader", "Content length: $contentLength bytes")
-                
-                // Ensure parent directories exist
-                destFile.parentFile?.mkdirs()
-                
-                val inputStream = body.byteStream()
-                val outputStream = FileOutputStream(destFile)
-                
-                inputStream.use { input ->
-                    outputStream.use { output ->
-                        val bytesWritten = input.copyTo(output)
-                        Log.i("Tel2What:FileDownloader", "Bytes written: $bytesWritten")
+                if (!response.isSuccessful || body == null || body.contentLength() > MAX_BYTES) return@withContext false
+                body.byteStream().use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > MAX_BYTES) return@withContext false
+                            output.write(buffer, 0, read)
+                        }
                     }
                 }
-                
-                Log.i("Tel2What:FileDownloader", "Download complete. File size: ${destFile.length()} bytes")
-                return@withContext true
             }
+            temp.renameTo(destFile)
         } catch (e: CancellationException) {
-            if (destFile.exists()) {
-                destFile.delete()
-            }
             throw e
-        } catch (e: Exception) {
-            Log.e("Tel2What:FileDownloader", "Download exception: ${e.message}", e)
-            // Cleanup incomplete file if any error occurs
-            if (destFile.exists()) {
-                destFile.delete()
-                Log.i("Tel2What:FileDownloader", "Cleaned up incomplete file")
-            }
-            return@withContext false
+        } catch (e: IOException) {
+            false
+        } finally {
+            temp.delete()
         }
     }
 }

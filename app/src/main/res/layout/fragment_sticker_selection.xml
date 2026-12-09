@@ -29,6 +29,7 @@
                 <ImageView
                     android:id="@+id/btnBack"
                     style="@style/Widget.Tel2What.ToolbarBackButton"
+                android:contentDescription="@string/cd_navigate_back"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -51,7 +52,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Min 3 • Max 30 stickers"
+                        android:text="@string/selection_rule"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -63,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
                     android:minHeight="48dp"
-                    android:text="Select All"
+                    android:text="@string/selection_select_all"
                     android:textColor="?attr/colorPrimary"
                     android:textStyle="bold" />
             </LinearLayout>

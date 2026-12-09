@@ -1,178 +1,277 @@
 #include <jni.h>
-#include <string>
+#include <cstdint>
+#include <cstring>
 #include <vector>
 #include <android/bitmap.h>
 #include <android/log.h>
 #include "webp/encode.h"
 #include "webp/mux.h"
+#include "webp/demux.h"
 
 #define LOG_TAG "Tel2What:NativeWebp"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+
+namespace {
+
+// Android RGBA_8888 bitmaps are premultiplied; libwebp expects straight alpha.
+// Importing premultiplied pixels as-is darkens every semi-transparent edge.
+void copyUnpremultiplied(const uint8_t* src, uint32_t stride, int width, int height, uint8_t* dst) {
+    for (int y = 0; y < height; ++y) {
+        const uint8_t* s = src + static_cast<size_t>(y) * stride;
+        uint8_t* d = dst + static_cast<size_t>(y) * width * 4;
+        for (int x = 0; x < width; ++x, s += 4, d += 4) {
+            const uint32_t a = s[3];
+            if (a == 255) {
+                d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+            } else if (a == 0) {
+                d[0] = d[1] = d[2] = 0;
+            } else {
+                d[0] = static_cast<uint8_t>((s[0] * 255u + a / 2) / a);
+                d[1] = static_cast<uint8_t>((s[1] * 255u + a / 2) / a);
+                d[2] = static_cast<uint8_t>((s[2] * 255u + a / 2) / a);
+            }
+            d[3] = static_cast<uint8_t>(a);
+        }
+    }
+}
+
+inline uint8_t clamp255(int v) { return static_cast<uint8_t>(v < 0 ? 0 : (v > 255 ? 255 : v)); }
+
+} // namespace
 
 extern "C"
 JNIEXPORT jbyteArray JNICALL
 Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimatedWebpNative(
-        JNIEnv *env, jobject thiz,
+        JNIEnv* env, jobject /* thiz */,
         jobjectArray bitmaps,
         jintArray durations_ms,
         jint width, jint height,
         jint quality) {
 
-    jsize frame_count = env->GetArrayLength(bitmaps);
-    jint *durations = env->GetIntArrayElements(durations_ms, nullptr);
+    const jsize frame_count = env->GetArrayLength(bitmaps);
+    if (frame_count <= 0 || env->GetArrayLength(durations_ms) != frame_count) return nullptr;
 
-    LOGI("Begin native encoding: %d frames, %dx%d, Q=%d", frame_count, width, height, quality);
-
-    // Initialize WebP encoding
     WebPAnimEncoderOptions enc_options;
-    if (!WebPAnimEncoderOptionsInit(&enc_options)) {
-        LOGE("Failed to initialize WebPAnimEncoderOptions");
-        env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
+    WebPConfig config;
+    if (!WebPAnimEncoderOptionsInit(&enc_options) || !WebPConfigInit(&config)) {
+        LOGE("libwebp version mismatch");
         return nullptr;
     }
-    
-    // WhatsApp requires animated stickers to loop infinitely
-    enc_options.anim_params.loop_count = 0
-    // Allow mixed lossy/lossless & size minimization for sharper edges at smaller file sizes
-    enc_options.allow_mixed = 1
+    enc_options.anim_params.loop_count = 0;   // WhatsApp requires infinite loop
+    enc_options.allow_mixed = 1;              // per-frame lossy/lossless choice
     enc_options.minimize_size = 1;
 
-    WebPAnimEncoder* enc = WebPAnimEncoderNew(width, height, &enc_options);
-    if (enc == nullptr) {
-        LOGE("Failed to create WebPAnimEncoder");
-        env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-        return nullptr;
-    }
-
-    WebPConfig config;
-    if (!WebPConfigInit(&config)) {
-        LOGE("Failed to initialize WebPConfig");
-        WebPAnimEncoderDelete(enc);
-        env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-        return nullptr;
-    }
-    
-    config.quality = quality;
-    // Lossy encoding (to respect the 500KB cap; allow_mixed handles lossless regions)
+    config.quality = static_cast<float>(quality);
     config.lossless = 0;
-    // Method 3 gives noticeably better compression per byte than 1 while staying fast on ARM64
-    config.method = 3;
+    config.method = 4;                        // libwebp default: best size/speed balance
+    config.use_sharp_yuv = 1;                 // crisper colour edges on flat sticker art
+    config.alpha_quality = 100;
+    config.thread_level = 1;                  // lets libwebp use a worker thread per frame
+    if (!WebPValidateConfig(&config)) return nullptr;
 
-    // Time accumulators for timestamp passing to Muxer
+    WebPAnimEncoder* enc = WebPAnimEncoderNew(width, height, &enc_options);
+    if (enc == nullptr) return nullptr;
+
+    jint* durations = env->GetIntArrayElements(durations_ms, nullptr);
+    std::vector<uint8_t> straight(static_cast<size_t>(width) * height * 4);
+    bool ok = true;
     int timestamp_ms = 0;
 
-    for (int i = 0; i < frame_count; ++i) {
+    for (int i = 0; i < frame_count && ok; ++i) {
         jobject bitmap = env->GetObjectArrayElement(bitmaps, i);
-        if (bitmap == nullptr) {
-            LOGE("Null bitmap at frame %d", i);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
         AndroidBitmapInfo info;
-        void* pixels;
-
-        if (AndroidBitmap_getInfo(env, bitmap, &info) < 0) {
-            LOGE("Failed to get bitmap info for frame %d", i);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
-        if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
-            static_cast<int>(info.width) != width ||
-            static_cast<int>(info.height) != height) {
-            LOGE("Invalid bitmap format/dimensions at frame %d: %ux%u (expected %dx%d RGBA_8888)",
-                 i, info.width, info.height, width, height);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
-        if (AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
-            LOGE("Failed to lock pixels for frame %d", i);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
-        // Import straight from Android Pixel memory
-        WebPPicture pic;
-        if (!WebPPictureInit(&pic)) {
-            LOGE("Failed to initialize WebPPicture");
+        void* pixels = nullptr;
+        if (bitmap == nullptr ||
+            AndroidBitmap_getInfo(env, bitmap, &info) < 0 ||
+            info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+            static_cast<int>(info.width) != width || static_cast<int>(info.height) != height ||
+            AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
+            LOGE("Invalid bitmap at frame %d", i);
+            ok = false;
+        } else {
+            copyUnpremultiplied(static_cast<const uint8_t*>(pixels), info.stride, width, height, straight.data());
             AndroidBitmap_unlockPixels(env, bitmap);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
+
+            WebPPicture pic;
+            if (!WebPPictureInit(&pic)) {
+                ok = false;
+            } else {
+                pic.width = width;
+                pic.height = height;
+                pic.use_argb = 1;
+                ok = WebPPictureImportRGBA(&pic, straight.data(), width * 4) &&
+                     WebPAnimEncoderAdd(enc, &pic, timestamp_ms, &config);
+                if (!ok) LOGE("Encode failed at frame %d (error %d)", i, pic.error_code);
+                WebPPictureFree(&pic);
+            }
         }
-
-        pic.width = width;
-        pic.height = height;
-        pic.use_argb = 1;
-
-        if (!WebPPictureImportRGBA(&pic, (const uint8_t*)pixels, info.stride)) {
-            LOGE("Failed to import RGBA for frame %d", i);
-            WebPPictureFree(&pic);
-            AndroidBitmap_unlockPixels(env, bitmap);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
-        AndroidBitmap_unlockPixels(env, bitmap);
-
-        // Add frame to Animated Muxer
-        if (!WebPAnimEncoderAdd(enc, &pic, timestamp_ms, &config)) {
-            LOGE("Failed to add frame %d to encoder. Error Code: %d", i, pic.error_code);
-            WebPPictureFree(&pic);
-            env->DeleteLocalRef(bitmap);
-            WebPAnimEncoderDelete(enc);
-            env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-            return nullptr;
-        }
-
-        WebPPictureFree(&pic);
-        env->DeleteLocalRef(bitmap);
-
-        // Advance timestamp
+        if (bitmap != nullptr) env->DeleteLocalRef(bitmap);
         timestamp_ms += durations[i];
     }
-
-    // Pass the final terminator frame to signal EOS (End Of Sequence)
-    if (!WebPAnimEncoderAdd(enc, nullptr, timestamp_ms, nullptr)) {
-        LOGE("Failed to add final terminator frame to encoder.");
-    }
-
-    // Compile into final binary WebP Data
-    WebPData webp_data;
-    WebPDataInit(&webp_data);
-    
-    if (!WebPAnimEncoderAssemble(enc, &webp_data)) {
-        LOGE("Failed to assemble the final WebP animation");
-        WebPAnimEncoderDelete(enc);
-        env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
-        return nullptr;
-    }
-
-    LOGI("Successfully encoded Native WebP! Output Size: %zu bytes", webp_data.size);
-
-    // Convert malloc'd WebPData back to JVM ByteArray
-    jbyteArray result = env->NewByteArray(webp_data.size);
-    if (result != nullptr) {
-        env->SetByteArrayRegion(result, 0, webp_data.size, (const jbyte*)webp_data.bytes);
-    }
-
-    // Cleanup
-    WebPDataClear(&webp_data);
-    WebPAnimEncoderDelete(enc);
     env->ReleaseIntArrayElements(durations_ms, durations, JNI_ABORT);
 
+    jbyteArray result = nullptr;
+    WebPData webp_data;
+    WebPDataInit(&webp_data);
+    if (ok && WebPAnimEncoderAdd(enc, nullptr, timestamp_ms, nullptr) &&
+        WebPAnimEncoderAssemble(enc, &webp_data)) {
+        result = env->NewByteArray(static_cast<jsize>(webp_data.size));
+        if (result != nullptr) {
+            env->SetByteArrayRegion(result, 0, static_cast<jsize>(webp_data.size),
+                                    reinterpret_cast<const jbyte*>(webp_data.bytes));
+        }
+    } else if (ok) {
+        LOGE("Assemble failed: %s", WebPAnimEncoderGetError(enc));
+    }
+    WebPDataClear(&webp_data);
+    WebPAnimEncoderDelete(enc);
     return result;
+}
+
+// Converts one decoded YUV 4:2:0 frame (any plane layout, from android.media.Image)
+// plus an optional tightly packed alpha plane into a premultiplied RGBA_8888 bitmap.
+// BT.601 limited range, which is what libvpx produces for Telegram stickers.
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_maheshsharan_tel2what_engine_decoder_YuvConverter_nativeYuvToBitmap(
+        JNIEnv* env, jobject /* thiz */,
+        jobject y_buf, jint y_row_stride, jint y_pixel_stride,
+        jobject u_buf, jobject v_buf, jint uv_row_stride, jint uv_pixel_stride,
+        jbyteArray alpha, jint crop_left, jint crop_top,
+        jobject bitmap) {
+
+    auto* yp = static_cast<const uint8_t*>(env->GetDirectBufferAddress(y_buf));
+    auto* up = static_cast<const uint8_t*>(env->GetDirectBufferAddress(u_buf));
+    auto* vp = static_cast<const uint8_t*>(env->GetDirectBufferAddress(v_buf));
+    if (yp == nullptr || up == nullptr || vp == nullptr) return JNI_FALSE;
+
+    AndroidBitmapInfo info;
+    void* pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) < 0 ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
+        return JNI_FALSE;
+    }
+    const int width = static_cast<int>(info.width);
+    const int height = static_cast<int>(info.height);
+
+    jbyte* alpha_bytes = nullptr;
+    if (alpha != nullptr) {
+        if (env->GetArrayLength(alpha) < width * height) {
+            AndroidBitmap_unlockPixels(env, bitmap);
+            return JNI_FALSE;
+        }
+        alpha_bytes = env->GetByteArrayElements(alpha, nullptr);
+    }
+    const auto* ap = reinterpret_cast<const uint8_t*>(alpha_bytes);
+
+    for (int y = 0; y < height; ++y) {
+        const uint8_t* yrow = yp + static_cast<size_t>(y + crop_top) * y_row_stride + crop_left * y_pixel_stride;
+        const size_t uv_off = static_cast<size_t>((y + crop_top) >> 1) * uv_row_stride;
+        auto* out = static_cast<uint8_t*>(pixels) + static_cast<size_t>(y) * info.stride;
+        for (int x = 0; x < width; ++x, out += 4) {
+            const int luma = yrow[x * y_pixel_stride] - 16;
+            const int c = 1192 * (luma < 0 ? 0 : luma);
+            const size_t uv = uv_off + static_cast<size_t>((x + crop_left) >> 1) * uv_pixel_stride;
+            const int u = up[uv] - 128;
+            const int v = vp[uv] - 128;
+            int r = clamp255((c + 1634 * v) >> 10);
+            int g = clamp255((c - 833 * v - 400 * u) >> 10);
+            int b = clamp255((c + 2066 * u) >> 10);
+            const int a = ap != nullptr ? ap[static_cast<size_t>(y) * width + x] : 255;
+            if (a != 255) {
+                r = (r * a + 127) / 255;
+                g = (g * a + 127) / 255;
+                b = (b * a + 127) / 255;
+            }
+            out[0] = static_cast<uint8_t>(r);
+            out[1] = static_cast<uint8_t>(g);
+            out[2] = static_cast<uint8_t>(b);
+            out[3] = static_cast<uint8_t>(a);
+        }
+    }
+
+    if (alpha_bytes != nullptr) env->ReleaseByteArrayElements(alpha, alpha_bytes, JNI_ABORT);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return JNI_TRUE;
+}
+
+// ---- Animated WebP decoding (manual uploads) ----------------------------------------------
+// WebPAnimDecoder keeps pointers into the input, so the handle owns a copy of the file bytes.
+namespace {
+struct AnimHandle {
+    std::vector<uint8_t> bytes;
+    WebPAnimDecoder* decoder = nullptr;
+    int width = 0;
+    int height = 0;
+};
+} // namespace
+
+extern "C"
+JNIEXPORT jlong JNICALL
+Java_com_maheshsharan_tel2what_engine_decoder_AnimatedWebpDecoder_nativeOpen(
+        JNIEnv* env, jobject /* thiz */, jbyteArray data, jintArray out_info) {
+    auto* handle = new AnimHandle();
+    const jsize size = env->GetArrayLength(data);
+    handle->bytes.resize(static_cast<size_t>(size));
+    env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(handle->bytes.data()));
+
+    WebPAnimDecoderOptions options;
+    if (!WebPAnimDecoderOptionsInit(&options)) {
+        delete handle;
+        return 0;
+    }
+    options.color_mode = MODE_rgbA; // premultiplied, the layout Android bitmaps use
+    options.use_threads = 0;
+    WebPData webp = {handle->bytes.data(), handle->bytes.size()};
+    handle->decoder = WebPAnimDecoderNew(&webp, &options);
+    WebPAnimInfo info;
+    if (handle->decoder == nullptr || !WebPAnimDecoderGetInfo(handle->decoder, &info)) {
+        if (handle->decoder != nullptr) WebPAnimDecoderDelete(handle->decoder);
+        delete handle;
+        return 0;
+    }
+    handle->width = static_cast<int>(info.canvas_width);
+    handle->height = static_cast<int>(info.canvas_height);
+    const jint values[3] = {handle->width, handle->height, static_cast<jint>(info.frame_count)};
+    env->SetIntArrayRegion(out_info, 0, 3, values);
+    return reinterpret_cast<jlong>(handle);
+}
+
+// Renders the next frame into bitmap (canvas size, RGBA_8888). Returns the frame's end time in ms,
+// or -1 when there are no more frames or decoding failed.
+extern "C"
+JNIEXPORT jint JNICALL
+Java_com_maheshsharan_tel2what_engine_decoder_AnimatedWebpDecoder_nativeNextFrame(
+        JNIEnv* env, jobject /* thiz */, jlong ptr, jobject bitmap) {
+    auto* handle = reinterpret_cast<AnimHandle*>(ptr);
+    if (handle == nullptr || !WebPAnimDecoderHasMoreFrames(handle->decoder)) return -1;
+    uint8_t* frame = nullptr;
+    int timestamp = 0;
+    if (!WebPAnimDecoderGetNext(handle->decoder, &frame, &timestamp)) return -1;
+
+    AndroidBitmapInfo info;
+    void* pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, bitmap, &info) < 0 ||
+        info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 ||
+        static_cast<int>(info.width) != handle->width || static_cast<int>(info.height) != handle->height ||
+        AndroidBitmap_lockPixels(env, bitmap, &pixels) < 0) {
+        return -1;
+    }
+    const size_t row = static_cast<size_t>(handle->width) * 4;
+    for (int y = 0; y < handle->height; ++y) {
+        memcpy(static_cast<uint8_t*>(pixels) + static_cast<size_t>(y) * info.stride, frame + y * row, row);
+    }
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return timestamp;
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_maheshsharan_tel2what_engine_decoder_AnimatedWebpDecoder_nativeClose(
+        JNIEnv* /* env */, jobject /* thiz */, jlong ptr) {
+    auto* handle = reinterpret_cast<AnimHandle*>(ptr);
+    if (handle == nullptr) return;
+    WebPAnimDecoderDelete(handle->decoder);
+    delete handle;
 }

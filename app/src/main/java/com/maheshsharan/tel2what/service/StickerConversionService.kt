@@ -7,84 +7,111 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.maheshsharan.tel2what.MainActivity
 import com.maheshsharan.tel2what.R
 
+/**
+ * Keeps the process alive while [ConversionManager] works and shows its progress.
+ * Holds no work itself. Every command, including stop, goes through onStartCommand so the
+ * service always calls startForeground first: stopping a service that was started with
+ * startForegroundService before it reached startForeground crashes the app.
+ */
 class StickerConversionService : Service() {
 
     companion object {
+        private const val TAG = "Tel2What:Service"
         private const val CHANNEL_ID = "sticker_conversion_channel"
         private const val NOTIFICATION_ID = 1001
-        
+        private const val ACTION_STOP = "com.maheshsharan.tel2what.action.STOP_CONVERSION"
+        private const val EXTRA_TITLE = "packTitle"
+
         @Volatile
         private var isRunning = false
 
         fun start(context: Context, packTitle: String) {
-            val intent = Intent(context, StickerConversionService::class.java).apply {
-                putExtra("packTitle", packTitle)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            val intent = Intent(context, StickerConversionService::class.java).putExtra(EXTRA_TITLE, packTitle)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+                isRunning = true
+            } catch (e: IllegalStateException) {
+                // Android 12+ refuses foreground starts from the background; work continues without it.
+                Log.w(TAG, "Foreground service not allowed right now", e)
             }
         }
 
         fun updateProgress(context: Context, completed: Int, total: Int, packTitle: String) {
             if (!isRunning) return
-            val notification = buildProgressNotification(context, packTitle, completed, total)
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager?.notify(NOTIFICATION_ID, notification)
+            context.getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIFICATION_ID, buildNotification(context, packTitle, completed, total))
         }
 
         fun stop(context: Context) {
+            if (!isRunning) return
             isRunning = false
-            val intent = Intent(context, StickerConversionService::class.java)
-            context.stopService(intent)
+            val intent = Intent(context, StickerConversionService::class.java).setAction(ACTION_STOP)
+            try {
+                context.startService(intent)
+            } catch (e: IllegalStateException) {
+                context.stopService(intent.setAction(null))
+            }
         }
 
-        private fun buildProgressNotification(
-            context: Context,
-            packTitle: String,
-            completed: Int,
-            total: Int
-        ): Notification {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = Intent.ACTION_MAIN
-                addCategory(Intent.CATEGORY_LAUNCHER)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-            }
-            val pendingIntent = PendingIntent.getActivity(
-                context, 0, intent,
+        private fun buildNotification(context: Context, packTitle: String, completed: Int, total: Int): Notification {
+            val openApp = PendingIntent.getActivity(
+                context, 0,
+                Intent(context, MainActivity::class.java)
+                    .setAction(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setContentTitle("Converting $packTitle")
-                .setContentText("Progress: $completed / $total completed")
-                .setSmallIcon(R.drawable.ic_splash_logo)
-                .setContentIntent(pendingIntent)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.notification_converting_title, packTitle))
+                .setContentText(
+                    if (total > 0) context.resources.getQuantityString(R.plurals.notification_converting_progress, total, completed, total)
+                    else context.getString(R.string.notification_converting_preparing)
+                )
+                .setProgress(total, completed, total <= 0)
+                .setContentIntent(openApp)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
-                .setProgress(total, completed, total <= 0)
+                .setSilent(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        val channel = NotificationChannel(
+            CHANNEL_ID, getString(R.string.notification_channel_conversion), NotificationManager.IMPORTANCE_LOW
+        )
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        isRunning = true
-        val packTitle = intent?.getStringExtra("packTitle") ?: "Stickers"
-        val notification = createNotification(packTitle)
-        startForeground(NOTIFICATION_ID, notification)
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: getString(R.string.app_name)
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, buildNotification(this, title, 0, 0),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        )
+        if (intent?.action == ACTION_STOP) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
         return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Android 15 caps dataSync services at 6 h; never expected for a sticker pack.
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -93,62 +120,4 @@ class StickerConversionService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private fun createNotification(packTitle: String): Notification {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            action = Intent.ACTION_MAIN
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Converting Stickers")
-            .setContentText("Processing '$packTitle' in background")
-            .setSmallIcon(R.drawable.ic_splash_logo)
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .build()
-    }
-
-    private fun updateNotification(packTitle: String, completed: Int, total: Int) {
-        val intent = Intent(this, MainActivity::class.java).apply {
-            action = Intent.ACTION_MAIN
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        val text = "Progress: $completed / $total completed"
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Converting $packTitle")
-            .setContentText(text)
-            .setSmallIcon(R.drawable.ic_splash_logo)
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .setProgress(total, completed, false)
-            .build()
-
-        val manager = getSystemService(NotificationManager::class.java)
-        manager?.notify(NOTIFICATION_ID, notification)
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val serviceChannel = NotificationChannel(
-                CHANNEL_ID,
-                "Sticker Conversion Service Channel",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(serviceChannel)
-        }
-    }
 }

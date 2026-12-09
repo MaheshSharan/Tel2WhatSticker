@@ -1,226 +1,113 @@
 package com.maheshsharan.tel2what.ui.selection
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
-import kotlinx.coroutines.flow.MutableSharedFlow
+import com.maheshsharan.tel2what.service.STATUS_READY
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed class SelectionEvent {
-    data class ShowMixedPackPrompt(
-        val stickerId: Long,
-        val targetIsAnimated: Boolean
-    ) : SelectionEvent()
+    data class ShowMixedPackPrompt(val stickerId: Long, val targetIsAnimated: Boolean) : SelectionEvent()
+    object LimitReached : SelectionEvent()
 }
 
-data class SelectableSticker(
-    val entity: StickerEntity,
-    var isSelected: Boolean = false
-)
+data class SelectableSticker(val entity: StickerEntity, val isSelected: Boolean)
 
+data class SelectionUiState(
+    val isLoading: Boolean = true,
+    val stickers: List<SelectableSticker> = emptyList()
+) {
+    val selectedCount: Int get() = stickers.count { it.isSelected }
+}
+
+/**
+ * WhatsApp packs hold 3-30 stickers of one kind (all static or all animated).
+ * The selection lives in the DB so it survives restarts and is what the provider exports.
+ */
 class SelectionViewModel(private val repository: StickerRepository) : ViewModel() {
 
-    private companion object {
-        private const val TAG = "Tel2What"
+    companion object {
+        const val MAX_STICKERS = 30
+        const val MIN_STICKERS = 3
     }
 
-    private val _stickers = MutableStateFlow<List<SelectableSticker>>(emptyList())
-    val stickers: StateFlow<List<SelectableSticker>> = _stickers.asStateFlow()
+    private val _state = MutableStateFlow(SelectionUiState())
+    val state: StateFlow<SelectionUiState> = _state.asStateFlow()
 
-    private val _selectedCount = MutableStateFlow(0)
-    val selectedCount: StateFlow<Int> = _selectedCount.asStateFlow()
+    // Channel, not SharedFlow: an event sent while the screen is stopped waits instead of being lost.
+    private val _events = Channel<SelectionEvent>(Channel.BUFFERED)
+    val events: Flow<SelectionEvent> = _events.receiveAsFlow()
 
-    private val _events = MutableSharedFlow<SelectionEvent>()
-    val events: SharedFlow<SelectionEvent> = _events.asSharedFlow()
+    private var packId: String? = null
+    private val writeLock = Mutex() // FIFO: rapid taps are written in the order they happened
 
-    private var loadedPackId: String? = null
-
-    fun loadStickers(packId: String, forceReload: Boolean = false) {
-        if (!forceReload && loadedPackId == packId && _stickers.value.isNotEmpty()) {
-            return
-        }
-        loadedPackId = packId
-        Log.i(TAG, "SelectionVM:loadStickers packId=$packId")
+    fun load(packId: String) {
+        if (this.packId == packId) return
+        this.packId = packId
         viewModelScope.launch {
-            val dbStickers = repository.getStickersForPackSync(packId)
-            val readyStickers = dbStickers.filter { it.status == "READY" }
-            Log.i(TAG, "SelectionVM:db total=${dbStickers.size} ready=${readyStickers.size}")
-
-            val animatedStickers = readyStickers.filter { it.isAnimated }
-            val staticStickers = readyStickers.filter { !it.isAnimated }
-
-            // Priority: select only animated ones first
-            val initialSelectedIds = if (animatedStickers.isNotEmpty()) {
-                animatedStickers.take(30).map { it.id }
-            } else {
-                staticStickers.take(30).map { it.id }
-            }
-
-            repository.clearSelection(packId)
-            initialSelectedIds.forEach { id ->
-                if (id > 0) {
-                    repository.setStickerSelected(id, true)
-                }
-            }
-
-            val initialList = readyStickers.map { entity ->
-                SelectableSticker(entity, isSelected = initialSelectedIds.contains(entity.id))
-            }
-
-            _stickers.value = initialList
-            updateCount()
+            val ready = repository.getStickersForPackSync(packId).filter { it.status == STATUS_READY }
+            val saved = ready.filter { it.isSelected }.map { it.id }
+            // Keep the user's earlier choice; only pick defaults for a pack never opened here.
+            val selected = if (saved.isNotEmpty()) saved.toSet() else defaultSelection(ready)
+            if (saved.isEmpty() && selected.isNotEmpty()) repository.setSelection(packId, selected.toList())
+            _state.value = SelectionUiState(false, ready.map { SelectableSticker(it, it.id in selected) })
         }
     }
 
-    fun toggleSelection(stickerId: Long) {
-        val currentList = _stickers.value.toMutableList()
-        val index = currentList.indexOfFirst { it.entity.id == stickerId }
-
-        if (index != -1) {
-            val item = currentList[index]
-
-            if (item.isSelected) {
-                // Deselecting is always safe
-                currentList[index] = item.copy(isSelected = false)
-                _stickers.value = currentList
-                updateCount()
-                viewModelScope.launch {
-                    if (stickerId > 0) {
-                        repository.setStickerSelected(stickerId, false)
-                    }
-                }
-            } else {
-                // Selecting: enforce no-mixing of animated and static stickers
-                if (_selectedCount.value >= 30) {
-                    return
-                }
-
-                val hasAnimatedSelected = currentList.any { it.isSelected && it.entity.isAnimated }
-                val hasStaticSelected = currentList.any { it.isSelected && !it.entity.isAnimated }
-
-                if (item.entity.isAnimated && hasStaticSelected) {
-                    viewModelScope.launch {
-                        _events.emit(SelectionEvent.ShowMixedPackPrompt(stickerId, true))
-                    }
-                } else if (!item.entity.isAnimated && hasAnimatedSelected) {
-                    viewModelScope.launch {
-                        _events.emit(SelectionEvent.ShowMixedPackPrompt(stickerId, false))
-                    }
-                } else {
-                    // Safe to select
-                    currentList[index] = item.copy(isSelected = true)
-                    _stickers.value = currentList
-                    updateCount()
-                    viewModelScope.launch {
-                        if (stickerId > 0) {
-                            repository.setStickerSelected(stickerId, true)
-                        }
-                    }
-                }
-            }
+    fun toggle(stickerId: Long) {
+        val list = _state.value.stickers
+        val item = list.firstOrNull { it.entity.id == stickerId } ?: return
+        when {
+            item.isSelected -> apply(list.map { if (it.entity.id == stickerId) it.copy(isSelected = false) else it })
+            _state.value.selectedCount >= MAX_STICKERS -> _events.trySend(SelectionEvent.LimitReached)
+            list.any { it.isSelected && it.entity.isAnimated != item.entity.isAnimated } ->
+                _events.trySend(SelectionEvent.ShowMixedPackPrompt(stickerId, item.entity.isAnimated))
+            else -> apply(list.map { if (it.entity.id == stickerId) it.copy(isSelected = true) else it })
         }
     }
 
-    fun forceToggleSelection(stickerId: Long, isAnimated: Boolean) {
-        viewModelScope.launch {
-            val currentList = _stickers.value.toMutableList()
-
-            // Deselect all of the other type
-            val idsToDeselect = mutableListOf<Long>()
-            for (i in currentList.indices) {
-                val item = currentList[i]
-                if (item.isSelected && item.entity.isAnimated != isAnimated) {
-                    currentList[i] = item.copy(isSelected = false)
-                    idsToDeselect.add(item.entity.id)
-                }
+    /** Switches the pack to the other kind: drops the other kind's picks and selects [stickerId]. */
+    fun switchKindAndSelect(stickerId: Long, isAnimated: Boolean) {
+        apply(_state.value.stickers.map {
+            when {
+                it.entity.id == stickerId -> it.copy(isSelected = true)
+                it.entity.isAnimated != isAnimated -> it.copy(isSelected = false)
+                else -> it
             }
+        })
+    }
 
-            // Select the target sticker
-            val targetIndex = currentList.indexOfFirst { it.entity.id == stickerId }
-            if (targetIndex != -1) {
-                val item = currentList[targetIndex]
-                currentList[targetIndex] = item.copy(isSelected = true)
-            }
-
-            _stickers.value = currentList
-            updateCount()
-
-            // Update DB
-            idsToDeselect.filter { it > 0 }.forEach { id ->
-                repository.setStickerSelected(id, false)
-            }
-            if (stickerId > 0) {
-                repository.setStickerSelected(stickerId, true)
-            }
+    fun toggleSelectAll() {
+        val list = _state.value.stickers
+        if (_state.value.selectedCount > 0) {
+            apply(list.map { it.copy(isSelected = false) })
+        } else {
+            val picks = defaultSelection(list.map { it.entity })
+            apply(list.map { it.copy(isSelected = it.entity.id in picks) })
         }
     }
 
-    fun toggleSelectAllOrNone() {
-        viewModelScope.launch {
-            val currentList = _stickers.value.toMutableList()
-            val packId = currentList.firstOrNull()?.entity?.packId ?: return@launch
+    fun selectedIds(): LongArray = _state.value.stickers.filter { it.isSelected }.map { it.entity.id }.toLongArray()
 
-            if (_selectedCount.value > 0) {
-                // Deselect all
-                for (i in currentList.indices) {
-                    currentList[i] = currentList[i].copy(isSelected = false)
-                }
-                _stickers.value = currentList
-                updateCount()
-                repository.clearSelection(packId)
-            } else {
-                // Select all (up to 30, prioritizing animated)
-                val animatedStickers = currentList.filter { it.entity.isAnimated }
-                val staticStickers = currentList.filter { !it.entity.isAnimated }
-
-                val targets = if (animatedStickers.isNotEmpty()) {
-                    animatedStickers.take(30)
-                } else {
-                    staticStickers.take(30)
-                }
-
-                val targetIds = targets.map { it.entity.id }
-                for (i in currentList.indices) {
-                    val item = currentList[i]
-                    if (targetIds.contains(item.entity.id)) {
-                        currentList[i] = item.copy(isSelected = true)
-                    }
-                }
-
-                _stickers.value = currentList
-                updateCount()
-
-                repository.clearSelection(packId)
-                targetIds.filter { it > 0 }.forEach { id ->
-                    repository.setStickerSelected(id, true)
-                }
-            }
-        }
+    private fun apply(newList: List<SelectableSticker>) {
+        _state.value = _state.value.copy(stickers = newList)
+        val pack = packId ?: return
+        val ids = newList.filter { it.isSelected }.map { it.entity.id }
+        viewModelScope.launch { writeLock.withLock { repository.setSelection(pack, ids) } }
     }
 
-    private fun updateCount() {
-        _selectedCount.value = _stickers.value.count { it.isSelected }
-    }
-
-    fun getSelectedStickerIds(): List<Long> {
-        return _stickers.value.filter { it.isSelected }.map { it.entity.id }
-    }
-}
-
-class SelectionViewModelFactory(private val repository: StickerRepository) : ViewModelProvider.Factory {
-    override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        if (modelClass.isAssignableFrom(SelectionViewModel::class.java)) {
-            @Suppress("UNCHECKED_CAST")
-            return SelectionViewModel(repository) as T
-        }
-        throw IllegalArgumentException("Unknown ViewModel class")
+    private fun defaultSelection(ready: List<StickerEntity>): Set<Long> {
+        val animated = ready.filter { it.isAnimated }
+        val pool = if (animated.size >= MIN_STICKERS) animated else ready.filter { !it.isAnimated }.ifEmpty { animated }
+        return pool.take(MAX_STICKERS).map { it.id }.toSet()
     }
 }

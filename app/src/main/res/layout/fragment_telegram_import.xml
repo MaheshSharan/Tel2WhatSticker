@@ -29,6 +29,7 @@
                 <ImageView
                     android:id="@+id/btnBack"
                     style="@style/Widget.Tel2What.ToolbarBackButton"
+                android:contentDescription="@string/cd_navigate_back"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -36,7 +37,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Telegram Import"
+                    android:text="@string/import_title"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -61,7 +62,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Import Sticker Pack"
+                android:text="@string/import_heading"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="26sp"
                 android:textStyle="bold" />
@@ -70,7 +71,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Paste a Telegram sticker pack link (t.me/addstickers/...) or pack name."
+                android:text="@string/import_subtitle"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
 
@@ -78,7 +79,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Sticker Pack Link"
+                android:text="@string/import_link_label"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -98,7 +99,7 @@
                     android:id="@+id/etStickerLink"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="https://t.me/addstickers/..."
+                    android:hint="@string/import_link_hint"
                     android:imeOptions="actionDone"
                     android:inputType="textUri"
                     android:maxLines="1" />
@@ -233,7 +234,7 @@
                 style="@style/Widget.Tel2What.PrimaryButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Fetch Details"
+                android:text="@string/import_fetch"
                 android:textSize="16sp" />
 
             <ProgressBar
@@ -251,7 +252,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
-            android:text="By downloading, you agree to our Terms of Service."
+            android:id="@+id/txtTerms"
+            android:background="?attr/selectableItemBackground"
+            android:minHeight="48dp"
+            android:text="@string/import_terms"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
     </LinearLayout>

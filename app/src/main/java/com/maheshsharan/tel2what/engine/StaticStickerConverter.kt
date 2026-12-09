@@ -1,101 +1,51 @@
 package com.maheshsharan.tel2what.engine
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.PorterDuff
-import android.os.Build
+import com.maheshsharan.tel2what.engine.frame.FrameNormalizer
+import com.maheshsharan.tel2what.engine.frame.StillImageDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
-import kotlin.math.min
 
-class StaticStickerConverter : StickerConverter {
+/** Still image to a 512x512 WebP under 100 KB, as sharp as the size limit allows. */
+class StaticStickerConverter {
 
-    override suspend fun convert(
-        inputFile: File,
-        outputFile: File,
-        config: ConversionConfig
-    ): StickerConversionResult = withContext(Dispatchers.IO) {
-        var originalBitmap: Bitmap? = null
-        var scaledBitmap: Bitmap? = null
-        var canvasBitmap: Bitmap? = null
-
-        try {
-            originalBitmap = BitmapFactory.decodeFile(inputFile.absolutePath)
-                ?: return@withContext StickerConversionResult.Failed("Could not decode static input file.")
-
-            val originalWidth = originalBitmap.width.toFloat()
-            val originalHeight = originalBitmap.height.toFloat()
-            
-            // Calculate ratio to fit completely within target bounds
-            val ratio = minOf(config.targetWidth / originalWidth, config.targetHeight / originalHeight)
-            val scaledWidth = (originalWidth * ratio).toInt()
-            val scaledHeight = (originalHeight * ratio).toInt()
-
-            scaledBitmap = Bitmap.createScaledBitmap(originalBitmap, scaledWidth, scaledHeight, true)
-
-            // CRITICAL: Must be EXACTLY target bounds (512x512) with transparent padding
-            canvasBitmap = Bitmap.createBitmap(config.targetWidth, config.targetHeight, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(canvasBitmap)
-            canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            
-            // Draw perfectly centered
-            val left = (config.targetWidth - scaledWidth) / 2f
-            val top = (config.targetHeight - scaledHeight) / 2f
-            canvas.drawBitmap(scaledBitmap, left, top, null)
-
-            // Binary search for highest WebP quality in [10..100] that fits under maxStaticSizeBytes
-            val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Bitmap.CompressFormat.WEBP_LOSSY
-            } else {
-                @Suppress("DEPRECATION")
-                Bitmap.CompressFormat.WEBP
+    suspend fun convert(inputFile: File, outputFile: File, config: ConversionConfig): StickerConversionResult =
+        withContext(Dispatchers.IO) {
+            val decoded = StillImageDecoder.decode(inputFile, maxOf(config.targetWidth, config.targetHeight))
+                ?: return@withContext StickerConversionResult.Failed("Could not decode image.")
+            val canvas = FrameNormalizer.normalizeToSubCanvas(decoded, config.targetWidth, config.targetHeight)
+            try {
+                val bytes = compress(canvas, config.maxStaticSizeBytes)
+                    ?: return@withContext StickerConversionResult.Failed("Image can't be compressed under ${config.maxStaticSizeBytes / 1024} KB.")
+                outputFile.parentFile?.mkdirs()
+                outputFile.writeBytes(bytes)
+                WhatsAppStickerValidator.validateOutput(outputFile, isAnimated = false, config = config)
+            } finally {
+                canvas.recycle()
             }
-
-            var low = 10
-            var high = 100
-            var bestBytes: ByteArray? = null
-            val baos = java.io.ByteArrayOutputStream()
-
-            while (low <= high) {
-                val mid = (low + high) / 2
-                baos.reset()
-                canvasBitmap.compress(format, mid, baos)
-                val bytes = baos.toByteArray()
-                if (bytes.size <= config.maxStaticSizeBytes) {
-                    bestBytes = bytes
-                    low = mid + 1
-                } else {
-                    high = mid - 1
-                }
-            }
-
-            if (bestBytes == null) {
-                return@withContext StickerConversionResult.Failed("Could not compress static file to under ${config.maxStaticSizeBytes / 1024}KB.")
-            }
-
-            outputFile.parentFile?.mkdirs()
-            FileOutputStream(outputFile).use { out ->
-                out.write(bestBytes)
-                out.flush()
-            }
-
-            // Route through final validator
-            return@withContext WhatsAppStickerValidator.validateOutput(
-                file = outputFile,
-                isAnimated = false,
-                config = config
-            )
-            
-        } catch (e: Exception) {
-            return@withContext StickerConversionResult.Failed("Static conversion exception", e)
-        } finally {
-            originalBitmap?.recycle()
-            if (scaledBitmap != originalBitmap) scaledBitmap?.recycle()
-            canvasBitmap?.recycle()
         }
+
+    /** Lossless if it fits (flat sticker art often does), else the highest lossy quality that fits. */
+    private fun compress(bitmap: Bitmap, maxBytes: Long): ByteArray? {
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 75, out)
+        if (out.size() <= maxBytes) return out.toByteArray()
+        var best: ByteArray? = null
+        var low = 10
+        var high = 100
+        while (low <= high) {
+            val quality = (low + high) / 2
+            out.reset()
+            bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out)
+            if (out.size() <= maxBytes) {
+                best = out.toByteArray()
+                low = quality + 1
+            } else {
+                high = quality - 1
+            }
+        }
+        return best
     }
 }

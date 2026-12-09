@@ -42,7 +42,7 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_gravity="center"
-            android:contentDescription="@string/cd_selected_badge"
+            android:contentDescription="@string/cd_converted"
             android:elevation="2dp"
             android:src="@drawable/ic_check_circle"
             android:visibility="gone"

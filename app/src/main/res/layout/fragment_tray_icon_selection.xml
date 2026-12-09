@@ -23,6 +23,7 @@
             <ImageView
                 android:id="@+id/btnBack"
                 style="@style/Widget.Tel2What.ToolbarBackButton"
+                android:contentDescription="@string/cd_navigate_back"
                 android:layout_gravity="start"
                 android:src="@drawable/ic_arrow_back"
                 app:tint="?attr/colorOnSurface" />
@@ -31,7 +32,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:text="Choose Tray Icon"
+                android:text="@string/tray_title"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -85,7 +86,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="This icon will identify your pack in WhatsApp"
+                android:text="@string/tray_subtitle"
                 android:textAlignment="center"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
@@ -103,7 +104,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Use Custom Image"
+                android:text="@string/tray_custom"
                 android:textColor="?attr/colorOnSurface"
                 app:icon="@drawable/ic_add_photo"
                 app:iconTint="?attr/colorOnSurface" />
@@ -117,7 +118,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Or select from pack"
+                    android:text="@string/tray_from_pack"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
