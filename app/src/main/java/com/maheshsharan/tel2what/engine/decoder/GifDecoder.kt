@@ -31,16 +31,23 @@ object GifDecoder {
         return try {
             buildFrames { frames ->
                 var totalMs = 0L
+                var carryDelayMs = 0
                 var index = 0
                 while (index < decoder.frameCount && totalMs < maxDurationMs) {
                     coroutineContext.ensureActive()
                     decoder.advance()
-                    // The decoder reuses its output bitmap; keep a sticker-sized copy so big GIFs stay small.
-                    decoder.nextFrame?.let { raw ->
-                        val delay = decoder.getDelay(index).let { if (it <= 10) DEFAULT_DELAY_MS else it }
-                        frames += FrameData(FrameNormalizer.fittedCopy(raw, targetSize), delay)
-                        totalMs += delay
+                    val delay = decoder.getDelay(index).let { if (it <= 10) DEFAULT_DELAY_MS else it }
+                    val raw = decoder.nextFrame
+                    if (raw != null) {
+                        frames += FrameData(FrameNormalizer.fittedCopy(raw, targetSize), delay + carryDelayMs)
+                        carryDelayMs = 0
+                    } else if (frames.isNotEmpty()) {
+                        val last = frames.removeAt(frames.lastIndex)
+                        frames += last.copy(durationMs = last.durationMs + delay)
+                    } else {
+                        carryDelayMs += delay
                     }
+                    totalMs += delay
                     index++
                 }
             }

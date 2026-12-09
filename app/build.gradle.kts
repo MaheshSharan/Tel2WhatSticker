@@ -27,8 +27,9 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         
-        val botToken = localProperties.getProperty("TELEGRAM_BOT_TOKEN") ?: ""
-        buildConfigField("String", "TELEGRAM_BOT_TOKEN", "\"$botToken\"")
+        val proxyUrl = localProperties.getProperty("PROXY_BASE_URL")
+            ?: "https://tel2what-proxy.maheworks.workers.dev"
+        buildConfigField("String", "PROXY_BASE_URL", "\"$proxyUrl\"")
 
         externalNativeBuild {
             cmake {

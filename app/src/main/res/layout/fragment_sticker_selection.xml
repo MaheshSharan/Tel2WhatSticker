@@ -5,13 +5,13 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?attr/android:colorBackground">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:background="?attr/android:colorBackground"
         app:elevation="0dp"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -29,7 +29,7 @@
                 <ImageView
                     android:id="@+id/btnBack"
                     style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:contentDescription="@string/cd_navigate_back"
+                    android:contentDescription="@string/cd_navigate_back"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -45,9 +45,9 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="?attr/colorOnSurface"
+                        android:textFontWeight="700"
                         android:textSize="16sp"
-                        android:textStyle="bold"
-                        tools:text="12 / 30 selected" />
+                        tools:text="Selected: 12/30" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -66,7 +66,7 @@
                     android:minHeight="48dp"
                     android:text="@string/selection_select_all"
                     android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold" />
+                    android:textFontWeight="600" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -76,7 +76,7 @@
         layout="@layout/view_rules_banner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
+        android:layout_marginHorizontal="16dp"
         android:layout_marginTop="4dp"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout" />
 
@@ -86,7 +86,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/bottomActions"
+        app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
         app:layout_constraintTop_toBottomOf="@id/rulesBanner" />
 
     <include
@@ -95,7 +95,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/bottomActions"
+        app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
         app:layout_constraintTop_toBottomOf="@id/rulesBanner" />
 
     <androidx.recyclerview.widget.RecyclerView
@@ -103,18 +103,26 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:padding="8dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-        app:layout_constraintBottom_toTopOf="@+id/bottomActions"
+        app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
         app:layout_constraintTop_toBottomOf="@id/rulesBanner"
         app:spanCount="3"
         tools:listitem="@layout/item_selectable_sticker" />
+
+    <View
+        android:id="@+id/bottomDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutline"
+        app:layout_constraintBottom_toTopOf="@id/bottomActions" />
 
     <LinearLayout
         android:id="@+id/bottomActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_bottom_gradient"
+        android:background="?attr/colorSurface"
         android:padding="16dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
@@ -124,7 +132,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:enabled="false"
-            android:textSize="16sp"
             tools:text="Continue (12)" />
 
     </LinearLayout>

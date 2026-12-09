@@ -46,7 +46,10 @@ class TelegramImportFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val appContainer = requireAppContainer()
-        viewModel = ViewModelProvider(this, simpleViewModelFactory { TelegramImportViewModel(appContainer.repository) })[TelegramImportViewModel::class.java]
+        viewModel = ViewModelProvider(
+            this,
+            simpleViewModelFactory { TelegramImportViewModel(appContainer.repository, appContainer.appContext) }
+        )[TelegramImportViewModel::class.java]
 
         binding.rulesBanner.txtRulesText.setText(R.string.rule_telegram_batch)
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
@@ -103,8 +106,8 @@ class TelegramImportFragment : Fragment() {
         binding.txtPackTitle.text = state.stickerSet.title
         binding.txtPackStickerCount.text = resources.getQuantityString(R.plurals.import_sticker_count, total, total)
         binding.btnAction.text = if (total > BATCH) getString(R.string.import_convert_first, BATCH) else getString(R.string.import_convert_all, total)
-        if (state.previewUrl != null) {
-            Glide.with(this).load(state.previewUrl).dontAnimate().centerCrop().into(binding.imgPreviewThumb)
+        if (state.previewPath != null) {
+            binding.imgPreviewThumb.loadStickerFile(state.previewPath)
         } else {
             binding.imgPreviewThumb.setImageResource(R.drawable.ic_empty_packs)
         }

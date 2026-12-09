@@ -17,7 +17,13 @@ data class ConversionConfig(
      * visible blockiness, since dropped frames are less noticeable on stickers than artefacts.
      */
     val animatedLadder: List<Pair<Int, Int>> = listOf(
-        20 to 85, 20 to 72, 15 to 75, 15 to 62, 12 to 65, 12 to 52,
-        10 to 55, 10 to 42, 8 to 45, 8 to 34, 6 to 34, 5 to 25
+        20 to 82,
+        20 to 68,
+        15 to 72,
+        15 to 56,
+        12 to 60,
+        10 to 50,
+        8 to 40,
+        5 to 25
     ).filter { it.first <= targetFps }
 }

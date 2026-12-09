@@ -5,13 +5,13 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?attr/android:colorBackground">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:background="?attr/android:colorBackground"
         app:elevation="0dp"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -29,7 +29,7 @@
                 <ImageView
                     android:id="@+id/btnBack"
                     style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:contentDescription="@string/cd_navigate_back"
+                    android:contentDescription="@string/cd_navigate_back"
                     android:src="@drawable/ic_arrow_back"
                     app:tint="?attr/colorOnSurface" />
 
@@ -39,10 +39,9 @@
                     android:layout_marginStart="8dp"
                     android:text="@string/import_title"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+                    android:textFontWeight="700"
+                    android:textSize="19sp" />
             </LinearLayout>
-
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -50,27 +49,29 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        app:layout_constraintBottom_toTopOf="@id/bottomBar"
+        app:layout_constraintBottom_toTopOf="@id/bottomDivider"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:padding="20dp">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:letterSpacing="-0.02"
                 android:text="@string/import_heading"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="26sp"
-                android:textStyle="bold" />
+                android:textFontWeight="700"
+                android:textSize="25sp" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:lineHeight="20sp"
                 android:text="@string/import_subtitle"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
@@ -81,8 +82,8 @@
                 android:layout_marginTop="24dp"
                 android:text="@string/import_link_label"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:textFontWeight="600"
+                android:textSize="14sp" />
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutStickerLink"
@@ -90,7 +91,11 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                app:endIconContentDescription="Paste link from clipboard"
+                app:boxCornerRadiusBottomEnd="14dp"
+                app:boxCornerRadiusBottomStart="14dp"
+                app:boxCornerRadiusTopEnd="14dp"
+                app:boxCornerRadiusTopStart="14dp"
+                app:endIconContentDescription="@string/import_enter_link"
                 app:endIconDrawable="@drawable/ic_content_paste"
                 app:endIconMode="custom"
                 app:errorEnabled="true">
@@ -117,15 +122,14 @@
                 layout="@layout/view_state_error_banner"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                android:layout_marginTop="14dp" />
 
-            <!-- Skeleton Preview Card (Loading) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPreviewSkeleton"
                 style="@style/Widget.Tel2What.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="18dp"
                 android:visibility="gone"
                 tools:visibility="gone">
 
@@ -159,13 +163,12 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Loaded Preview Card -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPreview"
                 style="@style/Widget.Tel2What.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="18dp"
                 android:visibility="gone"
                 tools:visibility="visible">
 
@@ -197,8 +200,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textColor="?attr/colorOnSurface"
+                            android:textFontWeight="700"
                             android:textSize="16sp"
-                            android:textStyle="bold"
                             tools:text="Anime Reactions" />
 
                         <TextView
@@ -207,14 +210,20 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="14sp"
+                            android:textSize="13sp"
                             tools:text="120 Stickers total" />
-
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
+
+    <View
+        android:id="@+id/bottomDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutline"
+        app:layout_constraintBottom_toTopOf="@id/bottomBar" />
 
     <LinearLayout
         android:id="@+id/bottomBar"
@@ -222,7 +231,9 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
         android:orientation="vertical"
-        android:padding="20dp"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
         <FrameLayout
@@ -234,13 +245,12 @@
                 style="@style/Widget.Tel2What.PrimaryButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/import_fetch"
-                android:textSize="16sp" />
+                android:text="@string/import_fetch" />
 
             <ProgressBar
                 android:id="@+id/progressLoading"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:layout_gravity="center"
                 android:elevation="8dp"
                 android:indeterminateTint="?attr/colorOnPrimary"
@@ -248,12 +258,12 @@
         </FrameLayout>
 
         <TextView
+            android:id="@+id/txtTerms"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:id="@+id/txtTerms"
+            android:layout_marginTop="6dp"
             android:background="?attr/selectableItemBackground"
+            android:gravity="center"
             android:minHeight="48dp"
             android:text="@string/import_terms"
             android:textColor="?attr/colorOnSurfaceVariant"

@@ -1,9 +1,10 @@
 package com.maheshsharan.tel2what.ui.importpack
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
-import com.maheshsharan.tel2what.R
 import androidx.lifecycle.viewModelScope
+import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
 import com.maheshsharan.tel2what.data.network.model.previewFileId
 import com.maheshsharan.tel2what.data.repository.StickerRepository
@@ -13,11 +14,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 
 sealed class ImportState {
     object Idle : ImportState()
     object Loading : ImportState()
-    data class Ready(val stickerSet: TelegramStickerSet, val previewUrl: String?) : ImportState()
+    data class Ready(val stickerSet: TelegramStickerSet, val previewPath: String?) : ImportState()
 
     /** Pack already in the library. [total] is null when Telegram could not be reached. */
     data class Existing(
@@ -33,8 +35,12 @@ sealed class ImportState {
     data class Error(@StringRes val messageRes: Int) : ImportState()
 }
 
-class TelegramImportViewModel(private val repository: StickerRepository) : ViewModel() {
+class TelegramImportViewModel(
+    private val repository: StickerRepository,
+    context: Context
+) : ViewModel() {
 
+    private val cacheDir = context.applicationContext.cacheDir
     private val _state = MutableStateFlow<ImportState>(ImportState.Idle)
     val state: StateFlow<ImportState> = _state.asStateFlow()
 
@@ -65,7 +71,7 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
                 )
                 set == null -> ImportState.Error(remote.exceptionOrNull().userMessage())
                 set.stickers.isEmpty() -> ImportState.Error(R.string.error_empty_pack)
-                else -> ImportState.Ready(set, previewUrl(set))
+                else -> ImportState.Ready(set, fetchPreviewFile(set))
             }
         }
     }
@@ -78,8 +84,18 @@ class TelegramImportViewModel(private val repository: StickerRepository) : ViewM
         _state.value = ImportState.Idle
     }
 
-    private suspend fun previewUrl(set: TelegramStickerSet): String? =
-        set.previewFileId?.let { repository.fetchFilePath(it) }?.let { repository.getDownloadUrl(it) }
+    private suspend fun fetchPreviewFile(set: TelegramStickerSet): String? {
+        val fileId = set.previewFileId ?: return null
+        val previewDir = File(cacheDir, "previews").apply { mkdirs() }
+        val base = File(previewDir, "pack_${set.name}")
+        previewDir.listFiles { _, name -> name.startsWith("pack_${set.name}") }?.firstOrNull()?.let {
+            if (it.length() > 0) return it.absolutePath
+        }
+        val outcome = repository.downloadTelegramFile(fileId, base)
+        if (!outcome.success) return null
+        val resolved = if (outcome.extension.isNotEmpty()) File(previewDir, "pack_${set.name}${outcome.extension}") else base
+        return resolved.takeIf { it.exists() && it.length() > 0 }?.absolutePath
+    }
 }
 
 /** Parses Telegram sticker pack links and bare pack names. */

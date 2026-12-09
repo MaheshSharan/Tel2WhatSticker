@@ -2,48 +2,83 @@ package com.maheshsharan.tel2what.data.network
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 
-/** Streams a URL to a file. Writes to a temp file first so a failed download never leaves a partial file. */
-class FileDownloader(private val client: OkHttpClient) {
+/**
+ * Streams a sticker file from the authenticated proxy to disk.
+ * Writes to a `.part` file first so aborted downloads never leave a corrupt file.
+ */
+class FileDownloader(
+    private val client: OkHttpClient,
+    private val auth: ProxyAuthManager
+) {
+
+    data class DownloadOutcome(val success: Boolean, val extension: String = "")
 
     private companion object {
-        // Telegram bots can only download files up to 20 MB; anything bigger is not a sticker.
         const val MAX_BYTES = 20L * 1024 * 1024
     }
 
-    suspend fun downloadFile(url: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
-        destFile.parentFile?.mkdirs()
-        val temp = File(destFile.path + ".part")
+    suspend fun downloadProxyFile(proxyPath: String, destBaseFile: File): DownloadOutcome = withContext(Dispatchers.IO) {
+        destBaseFile.parentFile?.mkdirs()
+        val temp = File(destBaseFile.path + ".part")
         try {
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                val body = response.body
-                if (!response.isSuccessful || body == null || body.contentLength() > MAX_BYTES) return@withContext false
-                body.byteStream().use { input ->
-                    temp.outputStream().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var total = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            total += read
-                            if (total > MAX_BYTES) return@withContext false
-                            output.write(buffer, 0, read)
-                        }
-                    }
-                }
+            var response = client.newCall(auth.signedGet(proxyPath)).await()
+            if (response.code == 401) {
+                response.close()
+                response = client.newCall(auth.refreshCertAndSignedGet(proxyPath)).await()
             }
-            temp.renameTo(destFile)
+            response.use { res ->
+                val ext = sanitizeExt(res.header("X-Telegram-Ext"))
+                val finalFile = if (ext.isNotEmpty() && !destBaseFile.name.endsWith(ext)) {
+                    File(destBaseFile.parentFile, destBaseFile.name + ext)
+                } else {
+                    destBaseFile
+                }
+                if (!streamToTemp(res, temp)) return@withContext DownloadOutcome(false)
+                val moved = temp.renameTo(finalFile)
+                DownloadOutcome(moved, ext)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            false
+            currentCoroutineContext().ensureActive()
+            DownloadOutcome(false)
+        } catch (e: TelegramException) {
+            DownloadOutcome(false)
         } finally {
             temp.delete()
         }
+    }
+
+    private fun streamToTemp(res: Response, temp: File): Boolean {
+        val body = res.body
+        if (!res.isSuccessful || body == null || body.contentLength() > MAX_BYTES) return false
+        return body.byteStream().use { input ->
+            temp.outputStream().use { output -> copyWithinLimit(input, output) }
+        }
+    }
+
+    private fun copyWithinLimit(input: java.io.InputStream, output: java.io.OutputStream): Boolean {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return true
+            total += read
+            if (total > MAX_BYTES) return false
+            output.write(buffer, 0, read)
+        }
+    }
+
+    private fun sanitizeExt(raw: String?): String {
+        val ext = raw?.trim()?.lowercase().orEmpty()
+        return if (ext.matches(Regex("^\\.[a-z0-9]{1,8}$"))) ext else ""
     }
 }

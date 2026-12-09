@@ -1,5 +1,6 @@
 package com.maheshsharan.tel2what.engine.decoder
 
+import android.graphics.Bitmap
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -10,23 +11,27 @@ import android.util.Log
 import com.maheshsharan.tel2what.engine.frame.FrameData
 import com.maheshsharan.tel2what.engine.frame.FrameTimingAdjuster
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
 
 /**
  * Decodes Telegram WEBM (VP9/VP8) video stickers into timed ARGB frames, keeping transparency.
  *
- * Colour and alpha are separate VP9 streams inside the WebM (see [WebmDemuxer]); each is
- * decoded with its own MediaCodec pass and merged per frame in native code.
+ * Colour and alpha are separate VP9 streams inside the WebM (see [WebmDemuxer]); when alpha is
+ * present both streams decode concurrently with their own software MediaCodec and merge in native code.
  */
 object WebmDecoder {
 
     private const val TAG = "Tel2What:WebmDecoder"
-    private const val DEQUEUE_TIMEOUT_US = 10_000L
-    private const val MAX_IDLE_LOOPS = 500 // ~5 s without progress: decoder is stuck
+    private const val DEQUEUE_TIMEOUT_US = 5_000L
+    private const val MAX_IDLE_LOOPS = 600
+    private const val PTS_TOLERANCE_US = 2_000L
 
     suspend fun decode(webmFile: File, targetFps: Int, maxDurationMs: Long): List<FrameData> = withContext(Dispatchers.IO) {
         val video = WebmDemuxer.parse(webmFile.readBytes()) ?: readWithExtractor(webmFile)
@@ -41,20 +46,69 @@ object WebmDecoder {
         if (timeline.isEmpty()) return@withContext emptyList()
         val wanted = timeline.map { it.first }.toHashSet()
 
-        val alphaPlanes: Map<Long, ByteArray> = if (video.hasAlpha) {
-            val alphaPackets = packets.mapNotNull { p -> p.alpha?.let { p.ptsUs to it } }
-            decodeStream(video, alphaPackets, wanted) { _, image -> YuvConverter.lumaPlane(image) }
-        } else {
-            emptyMap()
+        val bitmaps: Map<Long, Bitmap> = coroutineScope {
+            val alphaDeferred = if (video.hasAlpha) {
+                val alphaPackets = packets.mapNotNull { p -> p.alpha?.let { p.ptsUs to it } }
+                async { decodeStream(video, alphaPackets, wanted) { _, image -> YuvConverter.lumaPlane(image) } }
+            } else {
+                null
+            }
+            val colorPackets = packets.map { it.ptsUs to it.data }
+            val alphaPlanes = alphaDeferred?.await().orEmpty()
+            decodeStream(video, colorPackets, wanted) { pts, image ->
+                val alpha = matchByPts(alphaPlanes, pts)
+                YuvConverter.toBitmap(image, alpha) ?: YuvConverter.toBitmap(image, null)
+            }
         }
 
-        val bitmaps = decodeStream(video, packets.map { it.ptsUs to it.data }, wanted) { pts, image ->
-            val alpha = alphaPlanes[pts]
-            YuvConverter.toBitmap(image, alpha) ?: YuvConverter.toBitmap(image, null)
-        }
-        val frames = timeline.mapNotNull { (pts, durationMs) -> bitmaps[pts]?.let { FrameData(it, durationMs) } }
+        val frames = buildTimelinePreservingDuration(timeline, bitmaps)
         Log.i(TAG, "Decoded ${frames.size}/${timeline.size} frames, alpha=${video.hasAlpha}, ${video.width}x${video.height}")
         frames
+    }
+
+    /**
+     * Pairs decoded bitmaps with their timeline slots without shrinking animation length
+     * if MediaCodec drops or shifts an occasional frame's PTS.
+     */
+    internal fun buildTimelinePreservingDuration(
+        timeline: List<Pair<Long, Int>>,
+        decoded: Map<Long, Bitmap>
+    ): List<FrameData> {
+        if (timeline.isEmpty() || decoded.isEmpty()) return emptyList()
+        val remaining = decoded.toMutableMap()
+        val frames = mutableListOf<FrameData>()
+        var pendingCarryMs = 0
+
+        for ((pts, durationMs) in timeline) {
+            val bmp = popMatchingBitmap(remaining, pts)
+            if (bmp != null) {
+                frames += FrameData(bmp, durationMs + pendingCarryMs)
+                pendingCarryMs = 0
+            } else if (frames.isNotEmpty()) {
+                val last = frames.removeAt(frames.lastIndex)
+                frames += last.copy(durationMs = last.durationMs + durationMs)
+            } else {
+                pendingCarryMs += durationMs
+            }
+        }
+        remaining.values.forEach { if (!it.isRecycled) it.recycle() }
+        return frames
+    }
+
+    private fun popMatchingBitmap(map: MutableMap<Long, Bitmap>, targetPts: Long): Bitmap? {
+        map.remove(targetPts)?.let { return it }
+        val nearKey = map.keys.minByOrNull { abs(it - targetPts) }
+            ?.takeIf { abs(it - targetPts) <= PTS_TOLERANCE_US }
+            ?: return null
+        return map.remove(nearKey)
+    }
+
+    private fun <T> matchByPts(map: Map<Long, T>, targetPts: Long): T? {
+        map[targetPts]?.let { return it }
+        val nearKey = map.keys.minByOrNull { abs(it - targetPts) }
+            ?.takeIf { abs(it - targetPts) <= PTS_TOLERANCE_US }
+            ?: return null
+        return map[nearKey]
     }
 
     private fun estimateDuration(pts: List<Long>): Long {
@@ -89,8 +143,14 @@ object WebmDecoder {
                 coroutineContext.ensureActive()
                 val fed = feeder.feedOne()
                 val outIndex = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_US)
-                if (outIndex >= 0) finished = collector.consume(codec, outIndex, info)
-                idle = if (fed || outIndex >= 0) 0 else idle + 1
+                if (outIndex >= 0) {
+                    finished = collector.consume(codec, outIndex, info)
+                    idle = 0
+                } else if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED || fed) {
+                    idle = 0
+                } else {
+                    idle++
+                }
             }
         } catch (e: IllegalStateException) {
             Log.e(TAG, "Decoder failure for ${video.codecMime}", e)
@@ -101,14 +161,14 @@ object WebmDecoder {
         return collector.results
     }
 
-    /** Converts the decoded frames whose pts is in [wanted] and keeps them by pts. */
+    /** Converts the decoded frames whose pts is near [wanted] and keeps them by pts. */
     private class Collector<T : Any>(private val wanted: Set<Long>, private val convert: (Long, Image) -> T?) {
         val results = HashMap<Long, T>()
 
-        /** Handles one output buffer and reports whether it was the last one. */
         fun consume(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo): Boolean {
             val pts = info.presentationTimeUs
-            if (info.size > 0 && pts in wanted && pts !in results) {
+            val matchesWanted = pts in wanted || wanted.any { abs(it - pts) <= PTS_TOLERANCE_US }
+            if (info.size > 0 && matchesWanted && pts !in results) {
                 codec.getOutputImage(index)?.use { image -> convert(pts, image)?.let { results[pts] = it } }
             }
             codec.releaseOutputBuffer(index, false)

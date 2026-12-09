@@ -1,18 +1,19 @@
 package com.maheshsharan.tel2what.ui.onboarding
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.os.Bundle
-import android.util.TypedValue
+import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.color.MaterialColors
 import com.maheshsharan.tel2what.MainActivity
 import com.maheshsharan.tel2what.R
-import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.databinding.FragmentOnboardingBinding
+import com.maheshsharan.tel2what.ui.common.navigateSafely
 
 class OnboardingFragment : Fragment() {
 
@@ -58,20 +59,17 @@ class OnboardingFragment : Fragment() {
 
     private fun updateUI(position: Int) {
         val dots = listOf(binding.dot0, binding.dot1, binding.dot2)
-        val activeColor = ContextCompat.getColor(requireContext(), R.color.primary)
-        val typedValue = TypedValue()
-        requireContext().theme.resolveAttribute(com.google.android.material.R.attr.colorOutline, typedValue, true)
-        val inactiveColor = typedValue.data
+        val activeColor = MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
+        val inactiveColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutline)
         val density = resources.displayMetrics.density
 
+        TransitionManager.beginDelayedTransition(binding.pageIndicator)
         dots.forEachIndexed { index, dot ->
             val isActive = index == position
             dot.layoutParams = dot.layoutParams.apply {
-                width = ((if (isActive) 24 else 8) * density).toInt()
+                width = ((if (isActive) 28 else 8) * density).toInt()
             }
-            dot.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                if (isActive) activeColor else inactiveColor
-            )
+            dot.backgroundTintList = ColorStateList.valueOf(if (isActive) activeColor else inactiveColor)
         }
 
         when (position) {
@@ -81,7 +79,7 @@ class OnboardingFragment : Fragment() {
             }
             2 -> {
                 binding.btnNext.setText(R.string.action_get_started)
-                binding.btnSkip.visibility = View.GONE
+                binding.btnSkip.visibility = View.INVISIBLE
             }
         }
     }

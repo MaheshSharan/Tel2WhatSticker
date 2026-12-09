@@ -16,6 +16,7 @@ data class ConversionProgress(
     val isBatchFinished: Boolean = false,
     val isAllFinished: Boolean = false,
     @StringRes val errorRes: Int? = null,
+    val isStopping: Boolean = false,
     val isStopped: Boolean = false
 ) {
     val isError: Boolean get() = errorRes != null

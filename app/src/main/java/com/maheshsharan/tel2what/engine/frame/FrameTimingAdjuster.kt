@@ -4,7 +4,8 @@ package com.maheshsharan.tel2what.engine.frame
 object FrameTimingAdjuster {
 
     private const val MAX_TOTAL_MS = 10_000 // WhatsApp's limit for one animated sticker
-    private const val MIN_FRAME_MS = 10 // shortest delay every WebP player honours
+    // Keep safely above 10 ms so no WebP player treats short frames as a 100 ms browser default.
+    private const val MIN_FRAME_MS = 16
 
     /**
      * Keeps about [targetFps]/[currentFps] of the frames. A dropped frame's time is added to the

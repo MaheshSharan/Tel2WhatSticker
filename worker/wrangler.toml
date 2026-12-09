@@ -1,0 +1,37 @@
+name = "tel2what-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APP_REG_PUB_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYOFbIvU6OnAsgy8uIJ9r4ELZkuCHCikHxzED9g6BoAw-TGQg3cKr9gYXOu-1DPz-x20O459KpiI19wmuQJpELg"
+
+[[ratelimits]]
+name = "RL_REGISTER"
+namespace_id = "1001"
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
+name = "RL_IP"
+namespace_id = "1002"
+[ratelimits.simple]
+limit = 180
+period = 60
+
+[[ratelimits]]
+name = "RL_CLIENT"
+namespace_id = "1003"
+[ratelimits.simple]
+limit = 120
+period = 60
+
+[[durable_objects.bindings]]
+name = "NONCE_GUARD"
+class_name = "NonceGuard"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NonceGuard"]

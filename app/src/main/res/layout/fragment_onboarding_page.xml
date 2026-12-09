@@ -5,59 +5,70 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="32dp"
-        android:paddingVertical="24dp">
+        android:paddingHorizontal="28dp"
+        android:paddingVertical="16dp">
 
-        <ImageView
-            android:id="@+id/imgIllustration"
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/illustrationStage"
+            style="@style/Widget.Tel2What.TonalCard"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="24dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="@string/cd_onboarding_illustration"
-            android:scaleType="fitCenter"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="28dp"
+            app:cardCornerRadius="28dp"
             app:layout_constraintBottom_toTopOf="@id/txtTitle"
+            app:layout_constraintDimensionRatio="1:1"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHeight_min="180dp"
+            app:layout_constraintHeight_max="280dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_percent="0.75"
-            tools:src="@drawable/onboarding1" />
+            app:layout_constraintWidth_max="280dp">
+
+            <ImageView
+                android:id="@+id/imgIllustration"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/cd_onboarding_illustration"
+                android:padding="28dp"
+                android:scaleType="fitCenter"
+                tools:src="@drawable/ic_onboard_import" />
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/txtTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
+            android:letterSpacing="-0.02"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="24sp"
-            android:textStyle="bold"
+            android:textFontWeight="700"
+            android:textSize="26sp"
             app:layout_constraintBottom_toTopOf="@id/txtDescription"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            tools:text="Import Made Easy" />
+            tools:text="Import in seconds" />
 
         <TextView
             android:id="@+id/txtDescription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="16dp"
             android:gravity="center"
-            android:lineSpacingExtra="4dp"
+            android:lineHeight="23sp"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="16sp"
+            android:textFontWeight="400"
+            android:textSize="15sp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            tools:text="Simply paste any Telegram sticker pack link and import your favorite stickers in seconds" />
+            tools:text="Paste any Telegram sticker pack link, or share it straight from Telegram." />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

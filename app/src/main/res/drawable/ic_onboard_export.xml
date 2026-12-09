@@ -1,0 +1,57 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M100,14 A86,86 0 1,1 99.9,14 Z" />
+
+    <!-- Stacked background pack card -->
+    <path
+        android:fillColor="?attr/colorSurfaceVariant"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M56,34 h88 a14,14 0 0,1 14,14 v86 a14,14 0 0,1 -14,14 h-88 a14,14 0 0,1 -14,-14 v-86 a14,14 0 0,1 14,-14 z" />
+
+    <!-- Foreground pack card -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M44,46 h112 a16,16 0 0,1 16,16 v82 a16,16 0 0,1 -16,16 h-112 a16,16 0 0,1 -16,-16 v-82 a16,16 0 0,1 16,-16 z" />
+
+    <!-- Tray icon header strip -->
+    <path
+        android:fillColor="?attr/colorSurfaceVariant"
+        android:pathData="M44,62 h28 a8,8 0 0,1 8,8 v16 a8,8 0 0,1 -8,8 h-28 a8,8 0 0,1 -8,-8 v-16 a8,8 0 0,1 8,-8 z" />
+    <path
+        android:fillColor="?attr/colorOnSurfaceVariant"
+        android:pathData="M90,68 h58 a4,4 0 0,1 0,8 h-58 a4,4 0 0,1 0,-8 z" />
+    <path
+        android:fillColor="?attr/colorOutline"
+        android:pathData="M90,82 h40 a3,3 0 0,1 0,6 h-40 a3,3 0 0,1 0,-6 z" />
+
+    <!-- 3 mini sticker tiles -->
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M42,106 h30 a8,8 0 0,1 8,8 v24 a8,8 0 0,1 -8,8 h-30 a8,8 0 0,1 -8,-8 v-24 a8,8 0 0,1 8,-8 z" />
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M85,106 h30 a8,8 0 0,1 8,8 v24 a8,8 0 0,1 -8,8 h-30 a8,8 0 0,1 -8,-8 v-24 a8,8 0 0,1 8,-8 z" />
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M128,106 h30 a8,8 0 0,1 8,8 v24 a8,8 0 0,1 -8,8 h-30 a8,8 0 0,1 -8,-8 v-24 a8,8 0 0,1 8,-8 z" />
+
+    <!-- Confirmed check badge -->
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M148,136 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44 z" />
+    <path
+        android:strokeColor="?attr/colorOnPrimary"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M139,158 l6,6 l12,-13" />
+</vector>

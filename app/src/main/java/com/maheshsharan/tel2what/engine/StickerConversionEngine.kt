@@ -15,6 +15,8 @@ import com.maheshsharan.tel2what.engine.frame.FrameTimingAdjuster
 import com.maheshsharan.tel2what.engine.frame.StillImageDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -38,8 +40,8 @@ class StickerConversionEngine(private val context: Context) {
     private val encoder = AnimatedWebpEncoder()
 
     private val staticSemaphore = Semaphore(4)
-    // Animated work holds ~1 MB per frame; allow a second job only on big multi-core devices.
-    private val animatedSemaphore = Semaphore(if (Runtime.getRuntime().availableProcessors() >= 8) 2 else 1)
+    // Animated work holds ~1 MB per frame; allow 2 concurrent encodes on 6+ core devices.
+    private val animatedSemaphore = Semaphore(if (Runtime.getRuntime().availableProcessors() >= 6) 2 else 1)
 
     suspend fun convertSticker(inputFile: File, outputFile: File, isAnimatedPack: Boolean): StickerConversionResult {
         if (!inputFile.exists() || inputFile.length() == 0L) {
@@ -94,7 +96,6 @@ class StickerConversionEngine(private val context: Context) {
             frames = decodeFrames(inputFile, type)
             if (frames.isEmpty()) return@withContext StickerConversionResult.Failed("No frames could be decoded.")
             if (frames.size == 1) {
-                // A one-frame GIF or WebP is really a still image.
                 frames = listOf(frames[0], FrameData(frames[0].bitmap, frames[0].durationMs))
             }
             encodeLadder(frames, outputFile, sourceFps = config.targetFps)
@@ -131,20 +132,49 @@ class StickerConversionEngine(private val context: Context) {
         FrameData(FrameNormalizer.normalizeToSubCanvas(it.bitmap, config.targetWidth, config.targetHeight), it.durationMs)
     }
 
-    private fun encodeLadder(frames: List<FrameData>, outputFile: File, sourceFps: Int): StickerConversionResult {
-        for ((fps, quality) in config.animatedLadder) {
+    private suspend fun encodeLadder(frames: List<FrameData>, outputFile: File, sourceFps: Int): StickerConversionResult {
+        val ladder = config.animatedLadder
+        var index = 0
+        var chosenBytes: ByteArray? = null
+        while (index < ladder.size && chosenBytes == null) {
+            currentCoroutineContext().ensureActive()
+            val (fps, quality) = ladder[index]
             val step = FrameTimingAdjuster.decimateFps(frames, sourceFps, fps)
-            if (step.size < 2) continue
-            val bytes = encoder.encode(step.map { it.bitmap }.toTypedArray(), step.map { it.durationMs }.toIntArray(), quality)
+            if (step.size < 2) {
+                index++
+                continue
+            }
+            val bytes = encodeStep(step, quality, method = 2, minimizeSize = false)
                 ?: return StickerConversionResult.Failed("WebP encoder rejected the frames.")
             if (bytes.size <= config.maxAnimatedSizeBytes) {
-                outputFile.writeBytes(bytes)
                 Log.i(TAG, "Encoded ${outputFile.name}: ${bytes.size / 1024} KB, ${step.size} frames, ${fps} fps, q$quality")
-                return WhatsAppStickerValidator.validateOutput(outputFile, isAnimated = true, config = config)
+                chosenBytes = bytes
+            } else {
+                val ratio = bytes.size.toDouble() / config.maxAnimatedSizeBytes
+                index += if (ratio > 1.7 && index + 2 < ladder.size && ladder[index + 1].first == fps) 2 else 1
             }
         }
-        return StickerConversionResult.Failed("Animation is too complex to fit WhatsApp's 500 KB limit.")
+        if (chosenBytes == null) {
+            chosenBytes = encodeFallbackTight(frames, sourceFps, ladder.last())
+        }
+        return if (chosenBytes != null) {
+            outputFile.writeBytes(chosenBytes)
+            WhatsAppStickerValidator.validateOutput(outputFile, isAnimated = true, config = config)
+        } else {
+            StickerConversionResult.Failed("Animation is too complex to fit WhatsApp's 500 KB limit.")
+        }
     }
+
+    private suspend fun encodeFallbackTight(frames: List<FrameData>, sourceFps: Int, rung: Pair<Int, Int>): ByteArray? {
+        currentCoroutineContext().ensureActive()
+        val step = FrameTimingAdjuster.decimateFps(frames, sourceFps, rung.first)
+        if (step.size < 2) return null
+        return encodeStep(step, rung.second, method = 4, minimizeSize = true)
+            ?.takeIf { it.size <= config.maxAnimatedSizeBytes }
+    }
+
+    private fun encodeStep(step: List<FrameData>, quality: Int, method: Int, minimizeSize: Boolean): ByteArray? =
+        encoder.encode(step.map { it.bitmap }.toTypedArray(), step.map { it.durationMs }.toIntArray(), quality, method, minimizeSize)
 
     companion object {
         private const val TAG = "Tel2What:Engine"

@@ -129,7 +129,9 @@
     <string name="conversion_next_batch">Convert next %1$d</string>
     <string name="conversion_next_batch_default">Convert more</string>
     <string name="conversion_continue">Choose stickers</string>
-    <string name="conversion_min_hint">At least 3 stickers must be ready to continue</string>
+    <string name="conversion_continue_count">Choose stickers (%1$d)</string>
+    <string name="conversion_min_hint">At least 3 ready stickers required</string>
+    <string name="conversion_stopping">Stopping…</string>
     <string name="nav_label_onboarding">Welcome</string>
     <string name="nav_label_selection">Choose stickers</string>
     <string name="export_title">Add to WhatsApp</string>
@@ -175,6 +177,7 @@
     <string name="error_offline">You\'re offline. Connect to the internet and try again.</string>
     <string name="error_network">Couldn\'t reach Telegram. Please try again.</string>
     <string name="error_service_unavailable">Telegram import is unavailable right now. Please try again later.</string>
+    <string name="error_rate_limited">Too many requests right now. Wait a moment and try again.</string>
     <string name="error_generic">Something went wrong. Please try again.</string>
     <string name="error_invalid_link">That doesn\'t look like a sticker pack link. It should look like t.me/addstickers/name</string>
     <string name="error_empty_pack">This sticker pack is empty.</string>

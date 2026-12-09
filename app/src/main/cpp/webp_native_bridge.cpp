@@ -7,6 +7,7 @@
 #include "webp/encode.h"
 #include "webp/mux.h"
 #include "webp/demux.h"
+#include "auth_key.h"
 
 #define LOG_TAG "Tel2What:NativeWebp"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -41,12 +42,28 @@ inline uint8_t clamp255(int v) { return static_cast<uint8_t>(v < 0 ? 0 : (v > 25
 
 extern "C"
 JNIEXPORT jbyteArray JNICALL
+Java_com_maheshsharan_tel2what_data_network_ProxyAuthManager_nativeDecodeAppKey(
+        JNIEnv* env, jobject /* thiz */) {
+    std::vector<uint8_t> key = tel2what_auth::decodeAppRegKey();
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(key.size()));
+    if (out != nullptr) {
+        env->SetByteArrayRegion(out, 0, static_cast<jsize>(key.size()),
+                                reinterpret_cast<const jbyte*>(key.data()));
+    }
+    std::fill(key.begin(), key.end(), 0);
+    return out;
+}
+
+extern "C"
+JNIEXPORT jbyteArray JNICALL
 Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimatedWebpNative(
         JNIEnv* env, jobject /* thiz */,
         jobjectArray bitmaps,
         jintArray durations_ms,
         jint width, jint height,
-        jint quality) {
+        jint quality,
+        jint method,
+        jboolean minimize_size) {
 
     const jsize frame_count = env->GetArrayLength(bitmaps);
     if (frame_count <= 0 || env->GetArrayLength(durations_ms) != frame_count) return nullptr;
@@ -59,11 +76,11 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
     }
     enc_options.anim_params.loop_count = 0;   // WhatsApp requires infinite loop
     enc_options.allow_mixed = 1;              // per-frame lossy/lossless choice
-    enc_options.minimize_size = 1;
+    enc_options.minimize_size = minimize_size ? 1 : 0;
 
     config.quality = static_cast<float>(quality);
     config.lossless = 0;
-    config.method = 4;                        // libwebp default: best size/speed balance
+    config.method = method < 0 ? 0 : (method > 6 ? 6 : method);
     config.use_sharp_yuv = 1;                 // crisper colour edges on flat sticker art
     config.alpha_quality = 100;
     config.thread_level = 1;                  // lets libwebp use a worker thread per frame

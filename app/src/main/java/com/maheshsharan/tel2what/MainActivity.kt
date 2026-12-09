@@ -45,7 +45,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.bottomNavigation.setupWithNavController(navController)
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            binding.bottomNavigation.visibility = if (destination.id in TOP_LEVEL) View.VISIBLE else View.GONE
+            val showBar = destination.id in TOP_LEVEL
+            binding.bottomNavigation.visibility = if (showBar) View.VISIBLE else View.GONE
+            binding.bottomNavDivider.visibility = if (showBar) View.VISIBLE else View.GONE
             ViewCompat.requestApplyInsets(binding.root)
         }
 

@@ -18,8 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,18 +27,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * App-scoped owner of Telegram pack download + conversion.
  *
- * One pack at a time. Work survives screen changes; a foreground service keeps the
- * process alive while it runs. Re-opening a pack resumes it: stickers already READY are
- * kept, anything unfinished or failed is retried.
+ * Uses a two-stage producer/consumer pipeline: parallel download workers stream
+ * stickers from the proxy into a bounded channel while conversion workers encode
+ * them concurrently, keeping network latency hidden behind CPU encoding.
  */
 class ConversionManager(
     private val appContext: Context,
@@ -49,10 +46,18 @@ class ConversionManager(
     private companion object {
         const val TAG = "Tel2What:ConversionMgr"
         const val BATCH_SIZE = 30
-        const val MAX_CONCURRENT_WORKERS = 4
+        const val DOWNLOAD_WORKERS = 6
+        const val CONVERSION_WORKERS = 4
+        const val QUEUE_CAPACITY = 10
         const val NETWORK_ATTEMPTS = 3
         const val DEFAULT_EMOJI = "😀"
     }
+
+    private data class QueuedDownload(
+        val sticker: TelegramSticker,
+        val entityId: Long,
+        val cacheFile: File?
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val stateMutex = Mutex()
@@ -71,14 +76,11 @@ class ConversionManager(
     @Volatile private var currentPackTitle = ""
     @Volatile private var currentPackIsAnimated = false
 
-    /**
-     * Opens [packName]. Calling it again for the pack already on screen is a no-op, so rotation
-     * and back navigation never duplicate work; [forceRestart] reloads and retries unfinished stickers.
-     */
     fun initAndStart(packName: String, packTitle: String, forceRestart: Boolean = false) {
         if (!forceRestart && packName == currentPackName && !_progressData.value.isError) return
 
-        activeJob?.cancel()
+        val previous = activeJob
+        activeJob = null
         currentPackName = packName
         currentPackTitle = packTitle
         pending = emptyList()
@@ -87,6 +89,10 @@ class ConversionManager(
         _progressData.value = ConversionProgress()
 
         activeJob = scope.launch {
+            previous?.let {
+                it.cancel()
+                it.join()
+            }
             try {
                 val set = withRetry { repository.fetchTelegramPackMetadata(packName).getOrThrow() }
                 if (set.stickers.isEmpty()) {
@@ -117,7 +123,8 @@ class ConversionManager(
     }
 
     fun downloadNextBatch() {
-        if (activeJob?.isActive == true || pending.isEmpty() || _progressData.value.isStopped) return
+        if (activeJob?.isActive == true || pending.isEmpty()) return
+        if (_progressData.value.isStopped || _progressData.value.isStopping) return
         activeJob = scope.launch {
             try {
                 runBatch()
@@ -133,6 +140,8 @@ class ConversionManager(
     fun stopConversion() {
         val job = activeJob ?: return
         activeJob = null
+        _progressData.update { it.copy(isStopping = true) }
+
         scope.launch {
             job.cancel()
             job.join()
@@ -151,7 +160,9 @@ class ConversionManager(
                 ids
             }
             stoppedIds.forEach { repository.updateStickerStatus(it, STATUS_STOPPED) }
-            _progressData.update { it.copy(isStopped = true, isBatchFinished = true) }
+            _progressData.update {
+                it.copy(isStopping = false, isStopped = true, isBatchFinished = true)
+            }
             StickerConversionService.stop(appContext)
         }
     }
@@ -204,7 +215,7 @@ class ConversionManager(
         if (batch.isEmpty()) return
         pending = pending.drop(batch.size)
         val packName = currentPackName
-        StickerConversionService.start(appContext, currentPackTitle)
+        StickerConversionService.start(appContext, currentPackTitle, _progressData.value.overallCompleted, totalInPack)
 
         val placeholders = batch.map {
             StickerEntity(
@@ -230,25 +241,16 @@ class ConversionManager(
                 isBatchFinished = false,
                 isAllFinished = false,
                 errorRes = null,
+                isStopping = false,
                 isStopped = false
             )
         }
 
         val cacheDir = File(appContext.cacheDir, "telegram/$packName").apply { mkdirs() }
         val finalDir = File(appContext.filesDir, "packs/$packName").apply { mkdirs() }
-        val workers = Semaphore(MAX_CONCURRENT_WORKERS)
 
-        // Children of the batch job: stopping or switching packs cancels every worker.
-        coroutineScope {
-            batch.mapIndexed { index, sticker ->
-                async {
-                    workers.withPermit {
-                        val id = withIds[index].id
-                        if (!processSticker(sticker, id, cacheDir, finalDir)) setStatus(id, STATUS_FAILED, null)
-                        reportProgress(batchDone.incrementAndGet(), batch.size, overallDone.incrementAndGet(), batchStart)
-                    }
-                }
-            }.awaitAll()
+        executeProducerConsumerBatch(batch, withIds, cacheDir, finalDir) {
+            reportProgress(batchDone.incrementAndGet(), batch.size, overallDone.incrementAndGet(), batchStart)
         }
 
         val sizeBytes = finalDir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
@@ -257,34 +259,83 @@ class ConversionManager(
         StickerConversionService.stop(appContext)
     }
 
-    /** Downloads and converts one sticker. Returns false on failure; only cancellation propagates. */
-    private suspend fun processSticker(sticker: TelegramSticker, id: Long, cacheDir: File, finalDir: File): Boolean {
-        var cacheFile: File? = null
+    private suspend fun executeProducerConsumerBatch(
+        batch: List<TelegramSticker>,
+        withIds: List<StickerEntity>,
+        cacheDir: File,
+        finalDir: File,
+        onItemFinished: () -> Unit
+    ) = coroutineScope {
+        val downloadQueue = Channel<QueuedDownload>(QUEUE_CAPACITY)
+        val tasks = Channel<Pair<TelegramSticker, Long>>(Channel.UNLIMITED)
+        batch.forEachIndexed { index, sticker -> tasks.trySend(sticker to withIds[index].id) }
+        tasks.close()
+
+        val remainingProducers = AtomicInteger(DOWNLOAD_WORKERS)
+        repeat(DOWNLOAD_WORKERS) {
+            launch {
+                try {
+                    for ((sticker, id) in tasks) {
+                        val file = downloadStickerToCache(sticker, cacheDir)
+                        downloadQueue.send(QueuedDownload(sticker, id, file))
+                    }
+                } finally {
+                    if (remainingProducers.decrementAndGet() == 0) {
+                        downloadQueue.close()
+                    }
+                }
+            }
+        }
+
+        repeat(CONVERSION_WORKERS) {
+            launch {
+                for (item in downloadQueue) {
+                    val ok = convertDownloadedSticker(item, finalDir)
+                    if (!ok) setStatus(item.entityId, STATUS_FAILED, null)
+                    onItemFinished()
+                }
+            }
+        }
+    }
+
+    private suspend fun downloadStickerToCache(sticker: TelegramSticker, cacheDir: File): File? = try {
+        val base = File(cacheDir, sticker.fileUniqueId)
+        val outcome = withRetry {
+            val res = repository.downloadTelegramFile(sticker.fileId, base)
+            if (!res.success) error("Download failed")
+            res
+        }
+        val file = if (outcome.extension.isNotEmpty()) File(cacheDir, sticker.fileUniqueId + outcome.extension) else base
+        file.takeIf { it.exists() && it.length() > 0L }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Download failed for ${sticker.fileUniqueId}", e)
+        null
+    }
+
+    private suspend fun convertDownloadedSticker(item: QueuedDownload, finalDir: File): Boolean {
+        val cacheFile = item.cacheFile ?: return false
         return try {
-            val filePath = withRetry { repository.fetchFilePath(sticker.fileId) ?: error("No file path") }
-            val extension = filePath.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
-            val target = File(cacheDir, sticker.fileUniqueId + extension)
-            cacheFile = target
-            withRetry { if (!repository.downloadBinary(repository.getDownloadUrl(filePath), target)) error("Download failed") }
-            setStatus(id, STATUS_CONVERTING, null)
-            val output = File(finalDir, "${sticker.fileUniqueId}.webp")
-            val result = conversionEngine.convertSticker(target, output, currentPackIsAnimated)
+            setStatus(item.entityId, STATUS_CONVERTING, null)
+            val output = File(finalDir, "${item.sticker.fileUniqueId}.webp")
+            val result = conversionEngine.convertSticker(cacheFile, output, currentPackIsAnimated)
             if (result is StickerConversionResult.Success) {
                 ensureTrayIcon(finalDir, output)
-                setStatus(id, STATUS_READY, output.absolutePath)
+                setStatus(item.entityId, STATUS_READY, output.absolutePath)
                 true
             } else {
                 output.delete()
-                Log.w(TAG, "Sticker ${sticker.fileUniqueId} failed: $result")
+                Log.w(TAG, "Sticker ${item.sticker.fileUniqueId} failed: $result")
                 false
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Sticker ${sticker.fileUniqueId} failed", e)
+            Log.w(TAG, "Convert failed for ${item.sticker.fileUniqueId}", e)
             false
         } finally {
-            cacheFile?.delete()
+            cacheFile.delete()
         }
     }
 
@@ -297,7 +348,7 @@ class ConversionManager(
                 throw e
             } catch (e: Exception) {
                 lastError = e
-                if (attempt < NETWORK_ATTEMPTS - 1) delay(500L shl attempt)
+                if (attempt < NETWORK_ATTEMPTS - 1) delay(400L shl attempt)
             }
         }
         throw lastError ?: error("Operation failed")
@@ -344,7 +395,7 @@ class ConversionManager(
     }
 
     private fun failPack(@StringRes message: Int) {
-        _progressData.update { it.copy(errorRes = message, isBatchFinished = true) }
+        _progressData.update { it.copy(errorRes = message, isBatchFinished = true, isStopping = false) }
         StickerConversionService.stop(appContext)
     }
 }

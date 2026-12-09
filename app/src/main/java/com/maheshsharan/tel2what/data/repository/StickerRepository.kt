@@ -5,7 +5,9 @@ import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.network.FileDownloader
 import com.maheshsharan.tel2what.data.network.TelegramBotApi
+import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 class StickerRepository(
     private val stickerDao: StickerDao,
@@ -13,21 +15,16 @@ class StickerRepository(
     private val fileDownloader: FileDownloader
 ) {
 
-    fun getAllPacks(): Flow<List<StickerPackEntity>> {
-        return stickerDao.getAllPacks()
-    }
-    
-    suspend fun getPackById(packId: String): StickerPackEntity? {
-        return stickerDao.getPackById(packId)
-    }
+    fun getAllPacks(): Flow<List<StickerPackEntity>> = stickerDao.getAllPacks()
 
-    suspend fun fetchTelegramPackMetadata(packName: String): Result<com.maheshsharan.tel2what.data.network.model.TelegramStickerSet> = telegramBotApi.getStickerSet(packName)
+    suspend fun getPackById(packId: String): StickerPackEntity? = stickerDao.getPackById(packId)
 
-    suspend fun fetchFilePath(fileId: String) = telegramBotApi.getFilePath(fileId)
-    
-    fun getDownloadUrl(filePath: String) = telegramBotApi.getDownloadUrl(filePath)
-    
-    suspend fun downloadBinary(url: String, destFile: java.io.File) = fileDownloader.downloadFile(url, destFile)
+    suspend fun fetchTelegramPackMetadata(packName: String): Result<TelegramStickerSet> =
+        telegramBotApi.getStickerSet(packName)
+
+    /** Downloads a sticker or preview directly from the authenticated proxy in one hop. */
+    suspend fun downloadTelegramFile(fileId: String, destBaseFile: File): FileDownloader.DownloadOutcome =
+        fileDownloader.downloadProxyFile(telegramBotApi.stickerFilePath(fileId), destBaseFile)
 
     suspend fun insertPack(pack: StickerPackEntity) {
         stickerDao.upsertPack(pack)
@@ -41,13 +38,10 @@ class StickerRepository(
         stickerDao.updatePackSize(packId, sizeBytes)
     }
 
-    suspend fun getReadyStickerCount(packId: String): Int {
-        return stickerDao.getReadyStickerCount(packId)
-    }
+    suspend fun getReadyStickerCount(packId: String): Int = stickerDao.getReadyStickerCount(packId)
 
-    suspend fun insertStickers(stickers: List<StickerEntity>): LongArray {
-        return stickerDao.insertStickers(stickers)
-    }
+    suspend fun insertStickers(stickers: List<StickerEntity>): LongArray =
+        stickerDao.insertStickers(stickers)
 
     suspend fun updateStickerStatus(stickerId: Long, status: String) {
         stickerDao.updateStickerStatus(stickerId, status)
@@ -57,19 +51,14 @@ class StickerRepository(
         stickerDao.updateStickerStatusAndFile(stickerId, status, imageFile)
     }
 
-
     suspend fun setSelection(packId: String, ids: List<Long>) {
         stickerDao.setSelection(packId, ids)
     }
 
+    suspend fun getSelectedReadyStickersForPackSync(packId: String): List<StickerEntity> =
+        stickerDao.getSelectedReadyStickersForPackSync(packId)
 
-    suspend fun getSelectedReadyStickersForPackSync(packId: String): List<StickerEntity> {
-        return stickerDao.getSelectedReadyStickersForPackSync(packId)
-    }
-
-    suspend fun getAllPacksSync(): List<StickerPackEntity> {
-        return stickerDao.getAllPacksSync()
-    }
+    suspend fun getAllPacksSync(): List<StickerPackEntity> = stickerDao.getAllPacksSync()
 
     suspend fun deletePack(packId: String) {
         stickerDao.deletePack(packId)
@@ -79,8 +68,6 @@ class StickerRepository(
         if (ids.isNotEmpty()) stickerDao.deleteStickers(ids)
     }
 
-
-    suspend fun getStickersForPackSync(packId: String): List<StickerEntity> {
-        return stickerDao.getStickersForPackSync(packId)
-    }
+    suspend fun getStickersForPackSync(packId: String): List<StickerEntity> =
+        stickerDao.getStickersForPackSync(packId)
 }

@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M100,14 A86,86 0 1,1 99.9,14 Z" />
+
+    <!-- 512x512 Canvas Card -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M48,36 h104 a16,16 0 0,1 16,16 v84 a16,16 0 0,1 -16,16 h-104 a16,16 0 0,1 -16,-16 v-84 a16,16 0 0,1 16,-16 z" />
+
+    <!-- Corner calibration brackets -->
+    <path
+        android:strokeColor="?attr/colorPrimary"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M48,62 V48 H62 M138,48 H152 V62 M48,126 V140 H62 M138,140 H152 V126" />
+
+    <!-- Centered geometric prism inside frame -->
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M100,64 L128,80 V110 L100,126 L72,110 V80 Z" />
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M100,64 L128,80 L100,96 L72,80 Z" />
+
+    <!-- Bottom timeline / progress track -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M42,162 h116 a9,9 0 0,1 9,9 v0 a9,9 0 0,1 -9,9 h-116 a9,9 0 0,1 -9,-9 v0 a9,9 0 0,1 9,-9 z" />
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M45,166 h74 a5,5 0 0,1 5,5 v0 a5,5 0 0,1 -5,5 h-74 a5,5 0 0,1 -5,-5 v0 a5,5 0 0,1 5,-5 z" />
+</vector>

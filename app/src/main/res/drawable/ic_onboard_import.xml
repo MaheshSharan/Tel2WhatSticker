@@ -1,0 +1,54 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Subtle circular backing -->
+    <path
+        android:fillColor="?attr/colorPrimaryContainer"
+        android:pathData="M100,14 A86,86 0 1,1 99.9,14 Z" />
+
+    <!-- Top link input pill -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M34,42 h132 a12,12 0 0,1 12,12 v10 a12,12 0 0,1 -12,12 h-132 a12,12 0 0,1 -12,-12 v-10 a12,12 0 0,1 12,-12 z" />
+    <!-- Link glyph inside pill -->
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M44,59 a7,7 0 1,1 14,0 a7,7 0 1,1 -14,0 z" />
+    <path
+        android:fillColor="?attr/colorOnSurfaceVariant"
+        android:pathData="M68,55 h76 a4,4 0 0,1 0,8 h-76 a4,4 0 0,1 0,-8 z" />
+
+    <!-- Connector stem + arrow -->
+    <path
+        android:strokeColor="?attr/colorPrimary"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M100,82 v18 M93,94 l7,7 l7,-7" />
+
+    <!-- Pack tile grid -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorPrimary"
+        android:strokeWidth="2.5"
+        android:pathData="M42,108 h50 a12,12 0 0,1 12,12 v42 a12,12 0 0,1 -12,12 h-50 a12,12 0 0,1 -12,-12 v-42 a12,12 0 0,1 12,-12 z" />
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:strokeColor="?attr/colorOutline"
+        android:strokeWidth="2"
+        android:pathData="M116,108 h42 a12,12 0 0,1 12,12 v42 a12,12 0 0,1 -12,12 h-42 a12,12 0 0,1 -12,-12 v-42 a12,12 0 0,1 12,-12 z" />
+
+    <!-- Geometric star/diamond inside primary tile -->
+    <path
+        android:fillColor="?attr/colorPrimary"
+        android:pathData="M67,124 L73,136 L86,138 L76,147 L79,160 L67,153 L55,160 L58,147 L48,138 L61,136 Z" />
+    <!-- Geometric rounded squares inside secondary tile -->
+    <path
+        android:fillColor="?attr/colorSurfaceVariant"
+        android:pathData="M122,124 h30 a6,6 0 0,1 6,6 v22 a6,6 0 0,1 -6,6 h-30 a6,6 0 0,1 -6,-6 v-22 a6,6 0 0,1 6,-6 z" />
+</vector>

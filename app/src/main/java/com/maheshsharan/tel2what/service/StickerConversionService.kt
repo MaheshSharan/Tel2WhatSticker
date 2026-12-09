@@ -30,23 +30,37 @@ class StickerConversionService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val ACTION_STOP = "com.maheshsharan.tel2what.action.STOP_CONVERSION"
         private const val EXTRA_TITLE = "packTitle"
+        private const val EXTRA_COMPLETED = "completed"
+        private const val EXTRA_TOTAL = "total"
 
         @Volatile
         private var isRunning = false
 
-        fun start(context: Context, packTitle: String) {
-            val intent = Intent(context, StickerConversionService::class.java).putExtra(EXTRA_TITLE, packTitle)
+        @Volatile
+        private var lastCompleted = 0
+
+        @Volatile
+        private var lastTotal = 0
+
+        fun start(context: Context, packTitle: String, completed: Int = 0, total: Int = 0) {
+            lastCompleted = completed
+            lastTotal = total
+            val intent = Intent(context, StickerConversionService::class.java)
+                .putExtra(EXTRA_TITLE, packTitle)
+                .putExtra(EXTRA_COMPLETED, completed)
+                .putExtra(EXTRA_TOTAL, total)
             try {
                 ContextCompat.startForegroundService(context, intent)
                 isRunning = true
             } catch (e: IllegalStateException) {
-                // Android 12+ refuses foreground starts from the background; work continues without it.
                 Log.w(TAG, "Foreground service not allowed right now", e)
             }
         }
 
         fun updateProgress(context: Context, completed: Int, total: Int, packTitle: String) {
             if (!isRunning) return
+            lastCompleted = completed
+            lastTotal = total
             context.getSystemService(NotificationManager::class.java)
                 ?.notify(NOTIFICATION_ID, buildNotification(context, packTitle, completed, total))
         }
@@ -98,11 +112,14 @@ class StickerConversionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: getString(R.string.app_name)
+        val completed = intent?.getIntExtra(EXTRA_COMPLETED, lastCompleted) ?: lastCompleted
+        val total = intent?.getIntExtra(EXTRA_TOTAL, lastTotal) ?: lastTotal
         ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, buildNotification(this, title, 0, 0),
+            this, NOTIFICATION_ID, buildNotification(this, title, completed, total),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
-        if (intent?.action == ACTION_STOP) {
+        if (intent?.action == ACTION_STOP || !isRunning) {
+            isRunning = false
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -110,7 +127,7 @@ class StickerConversionService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        // Android 15 caps dataSync services at 6 h; never expected for a sticker pack.
+        isRunning = false
         stopSelf()
     }
 

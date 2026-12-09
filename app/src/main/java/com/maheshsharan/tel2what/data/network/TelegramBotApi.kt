@@ -1,47 +1,45 @@
 package com.maheshsharan.tel2what.data.network
 
 import android.util.Log
-import com.maheshsharan.tel2what.BuildConfig
 import com.maheshsharan.tel2what.data.network.model.TelegramResponseParser
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
+import java.net.URLEncoder
 import java.net.UnknownHostException
 
 /** Why a Telegram request failed; the UI turns each into a localized message. */
-enum class TelegramError { NOT_FOUND, OFFLINE, NETWORK, BOT_UNAVAILABLE, UNEXPECTED }
+enum class TelegramError { NOT_FOUND, OFFLINE, NETWORK, BOT_UNAVAILABLE, RATE_LIMITED, UNEXPECTED }
 
 class TelegramException(val error: TelegramError, cause: Throwable? = null) : Exception(error.name, cause)
 
 /**
- * Minimal Telegram Bot API client: sticker set metadata and file download URLs.
- * URLs contain the bot token, so they are never logged.
+ * Telegram proxy client. All requests are authenticated with per-device ECDSA
+ * signatures over TLS via [ProxyAuthManager]; the bot token never leaves the Worker.
  */
-class TelegramBotApi(private val client: OkHttpClient) {
-
-    private val base: HttpUrl = "https://api.telegram.org/".toHttpUrl()
-    private val token = BuildConfig.TELEGRAM_BOT_TOKEN
+class TelegramBotApi(
+    private val client: OkHttpClient,
+    private val auth: ProxyAuthManager
+) {
 
     suspend fun getStickerSet(packName: String): Result<TelegramStickerSet> = withContext(Dispatchers.IO) {
+        val path = "/v1/pack/${URLEncoder.encode(packName, "UTF-8")}"
         try {
-            val url = base.newBuilder().addPathSegment("bot$token").addPathSegment("getStickerSet")
-                .addQueryParameter("name", packName).build()
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            executeWithAuthRetry(path) { response ->
                 val body = response.body?.string().orEmpty()
                 when {
                     response.isSuccessful -> TelegramResponseParser.parseStickerSet(body)
                         ?.let { Result.success(it) }
                         ?: Result.failure(TelegramException(TelegramError.UNEXPECTED))
-                    // Telegram answers 400 "STICKERSET_INVALID" for unknown or private packs.
-                    response.code == 400 -> Result.failure(TelegramException(TelegramError.NOT_FOUND))
-                    response.code == 401 || response.code == 404 -> {
-                        Log.e(TAG, "Bot token rejected (HTTP ${response.code})")
+                    response.code == 400 || response.code == 404 -> Result.failure(TelegramException(TelegramError.NOT_FOUND))
+                    response.code == 429 -> Result.failure(TelegramException(TelegramError.RATE_LIMITED))
+                    response.code == 401 || response.code == 403 -> {
+                        Log.e(TAG, "Proxy auth rejected (HTTP ${response.code})")
                         Result.failure(TelegramException(TelegramError.BOT_UNAVAILABLE))
                     }
                     else -> Result.failure(TelegramException(TelegramError.NETWORK))
@@ -49,6 +47,8 @@ class TelegramBotApi(private val client: OkHttpClient) {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: TelegramException) {
+            Result.failure(e)
         } catch (e: UnknownHostException) {
             Result.failure(TelegramException(TelegramError.OFFLINE, e))
         } catch (e: IOException) {
@@ -56,25 +56,19 @@ class TelegramBotApi(private val client: OkHttpClient) {
         }
     }
 
-    /** Returns the file path for [fileId], or null when Telegram can't provide it. */
-    suspend fun getFilePath(fileId: String): String? = withContext(Dispatchers.IO) {
-        try {
-            val url = base.newBuilder().addPathSegment("bot$token").addPathSegment("getFile")
-                .addQueryParameter("file_id", fileId).build()
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                response.body?.string()?.let { TelegramResponseParser.parseFilePath(it) }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            Log.w(TAG, "getFile failed: ${e.javaClass.simpleName}")
-            null
+    /** Signed proxy path for downloading a Telegram sticker/thumbnail by [fileId]. */
+    fun stickerFilePath(fileId: String): String = "/v1/file/${URLEncoder.encode(fileId, "UTF-8")}"
+
+    private suspend fun <T> executeWithAuthRetry(path: String, handle: (Response) -> T): T {
+        val req1: Request = auth.signedGet(path)
+        client.newCall(req1).await().use { res1 ->
+            if (res1.code != 401) return handle(res1)
+        }
+        val req2 = auth.refreshCertAndSignedGet(path)
+        client.newCall(req2).await().use { res2 ->
+            return handle(res2)
         }
     }
-
-    fun getDownloadUrl(filePath: String): String =
-        base.newBuilder().addPathSegment("file").addPathSegment("bot$token").addPathSegments(filePath).build().toString()
 
     private companion object {
         const val TAG = "Tel2What:TelegramAPI"
