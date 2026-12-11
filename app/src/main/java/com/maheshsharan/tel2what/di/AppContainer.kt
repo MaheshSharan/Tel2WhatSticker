@@ -10,6 +10,7 @@ import com.maheshsharan.tel2what.data.network.TelegramBotApi
 import com.maheshsharan.tel2what.data.repository.StickerRepository
 import com.maheshsharan.tel2what.engine.StickerConversionEngine
 import com.maheshsharan.tel2what.service.ConversionManager
+import com.maheshsharan.tel2what.update.AppUpdateManager
 import okhttp3.ConnectionPool
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
@@ -73,5 +74,9 @@ class AppContainer(context: Context) {
 
     val conversionManager: ConversionManager by lazy {
         ConversionManager(appContext, repository, conversionEngine, preferences)
+    }
+
+    val updateManager: AppUpdateManager by lazy {
+        AppUpdateManager(appContext, okHttpClient, preferences)
     }
 }
