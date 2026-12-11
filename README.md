@@ -4,29 +4,27 @@
 
 <h1 align="center">Tel2What - Telegram to WhatsApp Sticker Converter</h1>
 
-<p align="center">Convert Telegram sticker packs to WhatsApp format. Fast, offline, privacy-first.</p>
+<p align="center">Convert Telegram sticker packs and your own images into WhatsApp stickers. Fast, private, on-device conversion.</p>
 
 ---
 
 ## Key Features
 
-- **Telegram Import**: Paste a sticker pack link and download all stickers
-- **Animated Support**: TGS (Lottie) and WebM video stickers, smooth 20 fps with quality-first compression
-- **Native Performance**: libwebp JNI bridge for fast WebP encoding (~2-3s per animated sticker)
-- **Fully Offline**: All processing on-device after initial download
-- **WhatsApp Ready**: Auto-validates size, format, and dimensions for WhatsApp
-- **Privacy First**: No ads, no analytics, no data collection, no tracking
-- **Batch Processing**: Convert up to 30 stickers at once
-- **Manual Upload**: Turn your own photos, GIFs and animated WebPs into a pack (photo picker, no storage permission)
-- **Share to import**: Share a t.me/addstickers link from Telegram straight into the app
-- **Transparent video stickers**: WebM alpha is preserved
+- **Telegram Import**: Paste or share a `t.me/addstickers` link; convert all stickers or the first 30, stop/resume anytime, and monitor live download speed
+- **Animated & Video Support**: Converts TGS (Lottie), WebM (preserving alpha transparency via custom demuxing + YUV conversion), GIF, and animated WebP at normal 1x speed
+- **Native Performance**: Parallel download and conversion pipeline powered by a native `libwebp` JNI bridge
+- **Multi-Batch WhatsApp Export**: Packs over 30 stickers automatically split into valid 3-30 sticker batches with per-batch Pack Name, Author, custom Tray Icon, and independent export tracking
+- **Manual Upload**: Turn your own photos, PNGs, WebPs, or GIFs into WhatsApp packs using the system Photo Picker (no storage permission required)
+- **My Packs & Preferences**: Manage converted packs and cache storage, set a default pack author, switch theme appearance (`Follow system` / `Light` / `Dark`), and customize batching behavior
+- **WhatsApp Ready**: Validates dimensions (`512x512` / `96x96`), file sizes, frame pacing, and ContentProvider rules before export
+- **Privacy & Security**: No ads, analytics, or tracking; sticker conversion runs on-device, and the Telegram bot token stays off the APK behind an ECDSA-authenticated proxy
 
 ## Quick Start
 
 1. Download the latest APK from [Releases](https://github.com/MaheshSharan/Tel2WhatSticker/releases)
 2. Install on Android 11+ (API 30)
-3. Paste a Telegram sticker pack link
-4. Convert and export to WhatsApp
+3. Paste or share a Telegram sticker pack link (or pick local images)
+4. Select stickers, customize batch details in Export Hub, and tap **Add to WhatsApp**
 
 ## Screenshots
 
@@ -71,34 +69,61 @@
 
 ## For Developers
 
-**Prerequisites:** Android Studio Hedgehog+, JDK 17, Android SDK 34, NDK
+### Prerequisites
+- Android Studio (with JDK 17)
+- Android SDK 36 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 30`)
+- Android NDK & CMake `3.22.1` (for the `libwebp` native bridge)
+- Node.js 20+ & Wrangler CLI (optional, only needed to self-host the proxy in [`worker/`](worker/))
+
+### Build the Android App
 
 ```bash
 git clone https://github.com/MaheshSharan/Tel2WhatSticker.git
 cd Tel2WhatSticker
+./gradlew detekt lintDebug testDebugUnitTest assembleDebug
 ```
 
-**Bot Token:** Telegram import needs a bot token. Add it to `local.properties` (gitignored):
+- **No bot token in the APK**: `TELEGRAM_BOT_TOKEN` is no longer configured in `local.properties`. By default, `PROXY_BASE_URL` points to the hosted proxy (`https://tel2what-proxy.maheworks.workers.dev`).
+- **Optional overrides (`local.properties`)**: Copy [local.properties.example](local.properties.example) to `local.properties` (gitignored) to override `PROXY_BASE_URL` or configure release keystore credentials (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) for `./gradlew assembleRelease`.
 
-```properties
-TELEGRAM_BOT_TOKEN=your_bot_token_here
-```
+### Self-Hosting the Proxy (`worker/`)
 
-Get one from [@BotFather](https://t.me/BotFather) on Telegram. Then build:
+Telegram metadata and sticker file fetches are routed through a Cloudflare Worker proxy so bot credentials never ship inside client APKs:
+- On first use, [`ProxyAuthManager`](app/src/main/java/com/maheshsharan/tel2what/data/network/ProxyAuthManager.kt) generates an Android Keystore ECDSA P-256 key, registers with the Worker, and receives a short-lived signed device certificate.
+- Every proxy request carries ECDSA request signatures, timestamps, and single-use nonces checked against Cloudflare Rate Limiting and the [`NonceGuard`](worker/src/nonceGuard.ts) Durable Object.
 
-```bash
-./gradlew assembleDebug
-```
+To deploy your own Worker instance:
 
-Technical docs: [Architecture Overview](documentation/en/content/Architecture%20Overview/), [Animated Sticker Pipeline](assets/docs/animated_pipe.md)
+1. Install dependencies:
+   ```bash
+   cd worker
+   npm install
+   ```
+2. Replace the app registration ECDSA P-256 public key (`APP_REG_PUB_SPKI` in [worker/wrangler.toml](worker/wrangler.toml)) and matching registration key in [auth_key.h](app/src/main/cpp/auth_key.h) if binding requests to your own APK builds.
+3. Configure Worker secrets via Wrangler:
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put SERVER_CERT_SECRET
+   ```
+4. Test and deploy:
+   ```bash
+   npm test
+   npx wrangler deploy
+   ```
+5. Point your local Android build to your Worker in `local.properties`:
+   ```properties
+   PROXY_BASE_URL=https://your-worker.your-subdomain.workers.dev
+   ```
+
+Technical docs: [Animated Sticker Pipeline](assets/docs/animated_pipe.md)
 
 ## Contributing
 
-Contributions welcome. See [documentation](documentation/en/content/) for architecture details.
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License
 
 ## Acknowledgments
 

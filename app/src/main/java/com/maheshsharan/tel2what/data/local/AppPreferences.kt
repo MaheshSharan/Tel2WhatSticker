@@ -5,7 +5,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 
 /**
- * Persists user workflow preferences (default author, theme mode, and batching behavior).
+ * Persists user workflow preferences and update check metadata.
  */
 class AppPreferences(context: Context) {
 
@@ -15,6 +15,10 @@ class AppPreferences(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_PREFER_UNEXPORTED = "prefer_unexported_selection"
         private const val KEY_DEFAULT_FIRST_30 = "default_convert_first_30"
+        private const val KEY_UPDATE_LAST_CHECK = "update_last_check_ms"
+        private const val KEY_UPDATE_ETAG = "update_etag"
+        private const val KEY_UPDATE_CACHED_JSON = "update_cached_json"
+        private const val KEY_UPDATE_SKIPPED = "update_skipped_version"
 
         const val THEME_SYSTEM = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
         const val THEME_LIGHT = AppCompatDelegate.MODE_NIGHT_NO
@@ -41,6 +45,22 @@ class AppPreferences(context: Context) {
     var defaultConvertFirst30: Boolean
         get() = prefs.getBoolean(KEY_DEFAULT_FIRST_30, false)
         set(value) = prefs.edit { putBoolean(KEY_DEFAULT_FIRST_30, value) }
+
+    var lastUpdateCheckMs: Long
+        get() = prefs.getLong(KEY_UPDATE_LAST_CHECK, 0L)
+        set(value) = prefs.edit { putLong(KEY_UPDATE_LAST_CHECK, value) }
+
+    var updateEtag: String?
+        get() = prefs.getString(KEY_UPDATE_ETAG, null)
+        set(value) = prefs.edit { putString(KEY_UPDATE_ETAG, value) }
+
+    var cachedReleaseJson: String?
+        get() = prefs.getString(KEY_UPDATE_CACHED_JSON, null)
+        set(value) = prefs.edit { putString(KEY_UPDATE_CACHED_JSON, value) }
+
+    var skippedUpdateVersion: String?
+        get() = prefs.getString(KEY_UPDATE_SKIPPED, null)
+        set(value) = prefs.edit { putString(KEY_UPDATE_SKIPPED, value) }
 
     fun applyTheme() {
         AppCompatDelegate.setDefaultNightMode(themeMode)

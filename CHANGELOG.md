@@ -5,34 +5,23 @@ All notable changes to Tel2What - Telegram to WhatsApp Sticker Converter will be
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0] - 2026-12-07
+## [1.2.0] - 2026-12-11
 
 ### Added
-- Transparent video stickers: WebM alpha channel is now decoded (own Matroska demuxer + second VP9 decode pass); previously every video sticker got a black background.
-- Animated GIFs in manual upload become animated stickers.
-- Resume: re-opening a partly converted pack continues where it stopped and retries failed stickers.
-- Share a pack link from Telegram (or open a t.me/addstickers link) straight into the app.
-- Bottom navigation tabs for Home, My Packs and Settings; tap a pack in My Packs to open it.
-- System splash screen, edge-to-edge layout, predictive back, photo picker (no storage permission).
+- **ECDSA Proxy & Parallel Pipeline**: Routed Telegram fetches through an ECDSA-authenticated Cloudflare Worker proxy (removing bot tokens from the APK), upgraded conversion to a 6-downloader / 4-converter pipeline with live download speed, and added **Convert all** / **First 30** choices for large packs.
+- **Multi-Batch WhatsApp Export**: Removed the 30-sticker selection cap and automatically split larger selections into valid `3–30` sticker child packs via Export Hub with per-batch names, authors, custom tray icons, and `Added ✓` badges.
+- **In-App Updater**: Checks GitHub Releases automatically on launch and manually in **Settings**, displays release notes, requires install permission before downloading, and verifies SHA-256 digest and signing certificate before installing.
+- **Settings Preferences**: Added Default pack author prefill, Appearance (`Follow system` / `Light` / `Dark`), Auto-pick unexported stickers, and Prioritize first 30 preferences.
+- **Format & UI Upgrades**: Transparent video WebM support (`WebmDemuxer` + native `YuvConverter`), GIF and animated WebP manual upload via Android Photo Picker, share-to-import links, redesigned **My Packs** cards, and WhatsApp-inspired dark surfaces with outlined/filled bottom navigation tabs.
 
 ### Changed
-- Animated quality: frames rendered at 20 fps and encoded quality-first (85 → 25) with libwebp method 4 and sharp YUV, stepping fps down only when a sticker would exceed 500 KB.
-- Static stickers try lossless WebP first, then the highest lossy quality that fits 100 KB.
-- Large or rotated photos are decoded at sticker size with EXIF orientation applied.
-- WhatsApp refreshes an edited pack: image_data_version is bumped on every export.
-- Target SDK 36 (Android 16), AGP 8.10, Gradle 8.11; release builds shrink resources and strip debug logs.
+- Animated stickers encode at `20 fps` via a quality-first ladder (`82 → 25`, `method = 2` with `method = 4` fallback), trim `> 10 s` instead of speeding up, and preserve 1× frame durations; static stickers try lossless WebP before lossy binary search (`≤ 100 KB`).
+- Camera photos decode EXIF-upright at sticker size; exports bump `image_data_version`; updated to Target SDK 36 (Android 16), edge-to-edge layout, predictive back, R8 shrinking, and Detekt static checks.
 
 ### Fixed
-- Native encoder read premultiplied pixels as straight alpha, darkening semi-transparent edges.
-- TGS loops repeated their first frame at the end of every cycle.
-- Build failure in the native bridge (missing semicolons).
-- Stopping a conversion could not be resumed; workers kept running after Stop or after switching packs.
-- Re-entering the conversion screen re-inserted the whole pack.
-- Possible crash when the foreground service was stopped right after starting.
-- Lost navigation events, double-tap navigation crashes, duplicate manual packs on back navigation.
-- Selection was reset every time a pack was reopened.
-- Deleting a pack while it was converting; "Clear cache" deleting in-progress downloads.
-- Low-contrast secondary text and bottom navigation colours.
+- Native RGBA un-premultiplication darkening soft sticker edges and TGS loop end-frame stutter.
+- Soft-keyboard inset double-padding hiding Settings inputs while typing.
+- Stop/resume conversion races, duplicate sticker/pack rows, cache clear touching active downloads, lost navigation events, and double-tap crashes.
 
 ## [1.1.4] - 2026-07-19
 
