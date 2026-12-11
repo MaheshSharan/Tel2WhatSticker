@@ -17,6 +17,12 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Try Google's Maven Central mirror first for Robolectric's large SDK jar (falls back to mavenCentral).
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content {
+                includeModule("org.robolectric", "android-all-instrumented")
+            }
+        }
         mavenCentral()
     }
 }

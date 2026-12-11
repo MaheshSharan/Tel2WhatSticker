@@ -118,6 +118,12 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
     jvmTarget = "17"
 }
 
+val robolectricSdk by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
@@ -154,4 +160,22 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // Matches sdk=35 in src/test/resources/robolectric.properties for Robolectric 4.14.1 so tests run offline via Gradle cache.
+    robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
+
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+val syncRobolectricSdks by tasks.registering(Sync::class) {
+    from(robolectricSdk)
+    into(robolectricSdkDir)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricSdks)
+    systemProperty("robolectric.offline", "true")
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("-Drobolectric.dependency.dir=${robolectricSdkDir.get().asFile.absolutePath}")
+        }
+    )
 }
