@@ -45,16 +45,4 @@ class TelegramResponseParserTest {
         assertNull(parsed.stickers[0].emoji)
         assertEquals("🔥", parsed.stickers[1].emoji)
     }
-
-    @Test
-    fun `parseFilePath returns null when file_path is empty`() {
-        val json = """{"ok": true, "result": {"file_path": ""}}"""
-        assertNull(TelegramResponseParser.parseFilePath(json))
-    }
-
-    @Test
-    fun `parseFilePath returns valid path`() {
-        val json = """{"ok": true, "result": {"file_path": "stickers/file_1.tgs"}}"""
-        assertEquals("stickers/file_1.tgs", TelegramResponseParser.parseFilePath(json))
-    }
 }

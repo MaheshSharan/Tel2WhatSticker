@@ -62,7 +62,7 @@
         <item name="android:background">?attr/colorSurface</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.Tel2What.BottomNavIndicator</item>
         <item name="itemIconTint">@color/bottom_nav_tint</item>
-        <item name="itemTextColor">@color/bottom_nav_tint</item>
+        <item name="itemTextColor">@color/bottom_nav_text_tint</item>
         <item name="itemTextAppearanceActive">@style/TextAppearance.Tel2What.NavLabelActive</item>
         <item name="itemTextAppearanceInactive">@style/TextAppearance.Tel2What.NavLabel</item>
         <item name="labelVisibilityMode">labeled</item>
@@ -71,6 +71,8 @@
 
     <style name="Widget.Tel2What.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">?attr/colorPrimaryContainer</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">32dp</item>
     </style>
 
     <style name="TextAppearance.Tel2What.NavLabel" parent="TextAppearance.Material3.LabelMedium">

@@ -3,6 +3,7 @@ package com.maheshsharan.tel2what
 import android.app.Application
 import android.os.StrictMode
 import android.util.Log
+import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.di.AppContainer
 
 class Tel2WhatApplication : Application() {
@@ -12,6 +13,7 @@ class Tel2WhatApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppPreferences(this).applyTheme()
         container = AppContainer(this)
 
         if (BuildConfig.DEBUG) {

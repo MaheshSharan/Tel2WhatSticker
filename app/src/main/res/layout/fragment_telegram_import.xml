@@ -257,6 +257,15 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSecondaryAction"
+            style="@style/Widget.Tel2What.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            tools:text="First 30 only" />
+
         <TextView
             android:id="@+id/txtTerms"
             android:layout_width="match_parent"

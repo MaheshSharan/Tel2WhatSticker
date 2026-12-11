@@ -118,16 +118,33 @@
                     android:progressDrawable="@drawable/bg_progress_bar"
                     tools:progress="42" />
 
-                <TextView
-                    android:id="@+id/txtOverallProgress"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textAlignment="viewEnd"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textFontWeight="600"
-                    android:textSize="12sp"
-                    tools:text="14 of 30 stickers ready" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/txtDownloadSpeed"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="?attr/colorPrimary"
+                        android:textFontWeight="600"
+                        android:textSize="12sp"
+                        tools:text="Download: 1.4 MB/s" />
+
+                    <TextView
+                        android:id="@+id/txtOverallProgress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAlignment="viewEnd"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textFontWeight="600"
+                        android:textSize="12sp"
+                        tools:text="14 of 30 stickers ready" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

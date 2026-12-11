@@ -69,13 +69,6 @@ object TelegramResponseParser {
         null
     }
 
-    fun parseFilePath(json: String): String? = try {
-        val root = JSONObject(json)
-        if (root.optBoolean("ok")) root.getJSONObject("result").text("file_path") else null
-    } catch (e: JSONException) {
-        null
-    }
-
     /** A non-blank string value, or null when missing, JSON null or blank. */
     private fun JSONObject.text(key: String): String? =
         if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }

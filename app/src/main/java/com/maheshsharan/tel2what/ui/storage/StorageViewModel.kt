@@ -18,7 +18,9 @@ import java.io.File
 data class PackStorageInfo(
     val pack: StickerPackEntity,
     val totalStickers: Int,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val exportedBatches: Int = 0,
+    val totalBatches: Int = 0
 )
 
 data class StorageUiState(
@@ -45,7 +47,14 @@ class StorageViewModel(
                 val infos = repository.getAllPacksSync()
                     .sortedByDescending { it.dateAdded }
                     .map { pack ->
-                        PackStorageInfo(pack, repository.getReadyStickerCount(pack.identifier), folderSize(packDir(pack.identifier)))
+                        val children = repository.getChildPacksSync(pack.identifier)
+                        PackStorageInfo(
+                            pack = pack,
+                            totalStickers = repository.getReadyStickerCount(pack.identifier),
+                            sizeBytes = folderSize(packDir(pack.identifier)),
+                            exportedBatches = children.count { it.isExported },
+                            totalBatches = children.size
+                        )
                     }
                 StorageUiState(
                     isLoading = false,

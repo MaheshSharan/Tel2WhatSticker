@@ -16,7 +16,6 @@ import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentTrayIconSelectionBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
-import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 import com.maheshsharan.tel2what.ui.selection.TrayIconAdapter
@@ -45,7 +44,7 @@ class TrayIconSelectionFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val packName = arguments?.getString("packName")
         val selectedIds = arguments?.getLongArray("selectedIds")
-        if (packName == null || selectedIds == null) {
+        if (packName == null) {
             findNavController().navigateUp()
             return
         }
@@ -68,18 +67,16 @@ class TrayIconSelectionFragment : Fragment() {
             binding.btnContinue.isEnabled = !saving
             binding.btnSkip.isEnabled = !saving
         }
-        val exportArgs = Bundle().apply { putString("packName", packName) }
         collectWithLifecycle(viewModel.events) { event ->
             when (event) {
-                TrayIconEvent.NavigateToExport -> navigateSafely(R.id.action_trayIconSelectionFragment_to_exportFragment, exportArgs)
+                TrayIconEvent.Done -> findNavController().navigateUp()
                 is TrayIconEvent.ShowMessage -> Snackbar.make(binding.root, event.messageRes, Snackbar.LENGTH_LONG).show()
             }
         }
 
         viewModel.load(packName, selectedIds)
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
-        // Skip keeps the icon generated automatically from the first converted sticker.
-        binding.btnSkip.setOnClickListener { navigateSafely(R.id.action_trayIconSelectionFragment_to_exportFragment, exportArgs) }
+        binding.btnSkip.setOnClickListener { findNavController().navigateUp() }
         binding.btnCustomImage.setOnClickListener {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }

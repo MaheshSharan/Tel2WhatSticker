@@ -7,6 +7,7 @@ import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.color.MaterialColors
@@ -86,7 +87,7 @@ class OnboardingFragment : Fragment() {
 
     private fun completeOnboarding() {
         requireContext().getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(MainActivity.KEY_ONBOARDING_DONE, true).apply()
+            .edit { putBoolean(MainActivity.KEY_ONBOARDING_DONE, true) }
         navigateSafely(R.id.action_onboardingFragment_to_homeFragment)
     }
 

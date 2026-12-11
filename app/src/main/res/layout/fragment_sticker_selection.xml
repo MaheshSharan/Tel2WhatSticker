@@ -47,7 +47,7 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textFontWeight="700"
                         android:textSize="16sp"
-                        tools:text="Selected: 12/30" />
+                        tools:text="120 selected" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -56,17 +56,6 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
                 </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSelectAll"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:minHeight="48dp"
-                    android:text="@string/selection_select_all"
-                    android:textColor="?attr/colorPrimary"
-                    android:textFontWeight="600" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -80,6 +69,49 @@
         android:layout_marginTop="4dp"
         app:layout_constraintTop_toBottomOf="@id/appBarLayout" />
 
+    <HorizontalScrollView
+        android:id="@+id/scrollFilterActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:scrollbars="none"
+        app:layout_constraintTop_toBottomOf="@id/rulesBanner">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipSelectAll"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/selection_select_all" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipUnexported"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:visibility="gone"
+                tools:text="Unexported (90)"
+                tools:visibility="visible" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipClear"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/selection_clear" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
     <include
         android:id="@+id/skeletonGrid"
         layout="@layout/view_skeleton_sticker_grid"
@@ -87,7 +119,7 @@
         android:layout_height="0dp"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
-        app:layout_constraintTop_toBottomOf="@id/rulesBanner" />
+        app:layout_constraintTop_toBottomOf="@id/scrollFilterActions" />
 
     <include
         android:id="@+id/emptySelection"
@@ -96,7 +128,7 @@
         android:layout_height="0dp"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
-        app:layout_constraintTop_toBottomOf="@id/rulesBanner" />
+        app:layout_constraintTop_toBottomOf="@id/scrollFilterActions" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerStickers"
@@ -107,7 +139,7 @@
         android:paddingVertical="8dp"
         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
         app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
-        app:layout_constraintTop_toBottomOf="@id/rulesBanner"
+        app:layout_constraintTop_toBottomOf="@id/scrollFilterActions"
         app:spanCount="3"
         tools:listitem="@layout/item_selectable_sticker" />
 
@@ -123,8 +155,24 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
-        android:padding="16dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp"
         app:layout_constraintBottom_toBottomOf="parent">
+
+        <TextView
+            android:id="@+id/txtBatchSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textFontWeight="600"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:text="120 selected • 4 packs (30, 30, 30, 30)"
+            tools:visibility="visible" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnContinue"
@@ -132,7 +180,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:enabled="false"
-            tools:text="Continue (12)" />
+            tools:text="Continue (120)" />
 
     </LinearLayout>
 

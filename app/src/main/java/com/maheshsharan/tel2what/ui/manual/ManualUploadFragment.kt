@@ -41,7 +41,9 @@ class ManualUploadFragment : Fragment() {
         val appContainer = requireAppContainer()
         viewModel = ViewModelProvider(
             this,
-            simpleViewModelFactory { ManualUploadViewModel(appContainer.repository, appContainer.conversionEngine, appContainer.appContext) }
+            simpleViewModelFactory {
+                ManualUploadViewModel(appContainer.repository, appContainer.conversionEngine, appContainer.preferences, appContainer.appContext)
+            }
         )[ManualUploadViewModel::class.java]
 
         binding.emptyManual.txtEmptyTitle.setText(R.string.empty_manual_title)

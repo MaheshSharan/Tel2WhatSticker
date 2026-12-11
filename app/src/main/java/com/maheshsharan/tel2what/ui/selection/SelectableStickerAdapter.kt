@@ -38,6 +38,7 @@ class SelectableStickerAdapter(
             binding.cardSticker.strokeColor =
                 if (item.isSelected) MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary) else Color.TRANSPARENT
             binding.imgSelected.visibility = if (item.isSelected) View.VISIBLE else View.GONE
+            binding.badgeExported.visibility = if (item.isInExportedBatch) View.VISIBLE else View.GONE
             binding.root.isSelected = item.isSelected
             binding.root.stateDescription = binding.root.context.getString(
                 if (item.isSelected) R.string.state_selected else R.string.state_not_selected

@@ -17,5 +17,8 @@ data class StickerPackEntity(
     val imageDataVersion: String,
     val avoidCache: Boolean,
     val sizeBytes: Long,
-    val dateAdded: Long
+    val dateAdded: Long,
+    /** Non-null for WhatsApp export batches derived from a library pack (max 30 stickers each). */
+    val parentPackId: String? = null,
+    val isExported: Boolean = false
 )

@@ -3,6 +3,7 @@ package com.maheshsharan.tel2what.di
 import android.content.Context
 import com.maheshsharan.tel2what.BuildConfig
 import com.maheshsharan.tel2what.data.local.AppDatabase
+import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.data.network.FileDownloader
 import com.maheshsharan.tel2what.data.network.ProxyAuthManager
 import com.maheshsharan.tel2what.data.network.TelegramBotApi
@@ -62,11 +63,15 @@ class AppContainer(context: Context) {
         )
     }
 
+    val preferences: AppPreferences by lazy {
+        AppPreferences(appContext)
+    }
+
     val conversionEngine: StickerConversionEngine by lazy {
         StickerConversionEngine(appContext)
     }
 
     val conversionManager: ConversionManager by lazy {
-        ConversionManager(appContext, repository, conversionEngine)
+        ConversionManager(appContext, repository, conversionEngine, preferences)
     }
 }

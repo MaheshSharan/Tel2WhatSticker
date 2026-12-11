@@ -41,4 +41,28 @@
         app:tint="?attr/colorPrimary"
         tools:visibility="visible" />
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/badgeExported"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="8dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorPrimaryContainer"
+        app:cardCornerRadius="6dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp"
+        tools:visibility="visible">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:text="@string/selection_exported_badge"
+            android:textColor="?attr/colorOnPrimaryContainer"
+            android:textFontWeight="600"
+            android:textSize="11sp" />
+    </com.google.android.material.card.MaterialCardView>
+
 </FrameLayout>

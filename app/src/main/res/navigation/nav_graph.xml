@@ -62,23 +62,22 @@
         android:name="com.maheshsharan.tel2what.ui.selection.StickerSelectionFragment"
         android:label="@string/nav_label_selection">
         <action
-            android:id="@+id/action_stickerSelectionFragment_to_trayIconSelectionFragment"
-            app:destination="@id/trayIconSelectionFragment" />
+            android:id="@+id/action_stickerSelectionFragment_to_exportFragment"
+            app:destination="@id/exportFragment" />
     </fragment>
 
     <fragment
         android:id="@+id/trayIconSelectionFragment"
         android:name="com.maheshsharan.tel2what.ui.trayicon.TrayIconSelectionFragment"
-        android:label="@string/tray_title">
-        <action
-            android:id="@+id/action_trayIconSelectionFragment_to_exportFragment"
-            app:destination="@id/exportFragment" />
-    </fragment>
+        android:label="@string/tray_title" />
 
     <fragment
         android:id="@+id/exportFragment"
         android:name="com.maheshsharan.tel2what.ui.export.ExportFragment"
-        android:label="@string/export_title">
+        android:label="@string/export_hub_title">
+        <action
+            android:id="@+id/action_exportFragment_to_trayIconSelectionFragment"
+            app:destination="@id/trayIconSelectionFragment" />
         <action
             android:id="@+id/action_exportFragment_to_homeFragment"
             app:destination="@id/homeFragment"

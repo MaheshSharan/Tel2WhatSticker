@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.R
+import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
@@ -47,6 +48,7 @@ sealed class ManualUploadEvent {
 class ManualUploadViewModel(
     private val repository: StickerRepository,
     private val engine: StickerConversionEngine,
+    private val preferences: AppPreferences,
     context: Context
 ) : ViewModel() {
 
@@ -137,7 +139,7 @@ class ManualUploadViewModel(
             StickerPackEntity(
                 identifier = packId,
                 name = appContext.getString(R.string.manual_pack_name, packNumber),
-                publisher = appContext.getString(R.string.manual_pack_publisher),
+                publisher = preferences.defaultAuthor.ifBlank { appContext.getString(R.string.manual_pack_publisher) },
                 trayImageFile = if (trayOk) trayFile.absolutePath else "",
                 publisherEmail = "",
                 publisherWebsite = "",

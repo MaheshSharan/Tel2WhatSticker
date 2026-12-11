@@ -12,6 +12,7 @@ data class ConversionProgress(
     val batchCompleted: Int = 0,
     val batchTotal: Int = 0,
     val readyCount: Int = 0,
+    val downloadBytesPerSec: Long = 0L,
     val etaSeconds: Long? = null,
     val isBatchFinished: Boolean = false,
     val isAllFinished: Boolean = false,
@@ -28,8 +29,12 @@ class ConversionViewModel(private val manager: ConversionManager) : ViewModel() 
     val progressData: StateFlow<ConversionProgress> = manager.progressData
     val stickers: StateFlow<List<StickerEntity>> = manager.stickers
 
-    fun initAndStart(packName: String, packTitle: String, forceRestart: Boolean = false) =
-        manager.initAndStart(packName, packTitle, forceRestart)
+    fun initAndStart(
+        packName: String,
+        packTitle: String,
+        convertAll: Boolean = false,
+        forceRestart: Boolean = false
+    ) = manager.initAndStart(packName, packTitle, convertAll, forceRestart)
 
     fun downloadNextBatch() = manager.downloadNextBatch()
 

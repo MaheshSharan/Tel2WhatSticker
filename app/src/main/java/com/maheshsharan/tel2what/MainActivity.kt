@@ -6,14 +6,16 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.os.bundleOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
+import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.databinding.ActivityMainBinding
 import com.maheshsharan.tel2what.ui.importpack.TelegramImportFragment
 import com.maheshsharan.tel2what.ui.importpack.TelegramLink
@@ -21,13 +23,15 @@ import com.maheshsharan.tel2what.ui.importpack.TelegramLink
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        const val PREFS = "tel2what_prefs"
+        const val PREFS = AppPreferences.PREFS_NAME
         const val KEY_ONBOARDING_DONE = "onboarding_complete"
         private val TOP_LEVEL = setOf(R.id.homeFragment, R.id.storageManagementFragment, R.id.settingsFragment)
     }
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
+    private var isTopLevel = true
+    private var lastInsets: WindowInsetsCompat? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -45,30 +49,58 @@ class MainActivity : AppCompatActivity() {
 
         binding.bottomNavigation.setupWithNavController(navController)
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            val showBar = destination.id in TOP_LEVEL
-            binding.bottomNavigation.visibility = if (showBar) View.VISIBLE else View.GONE
-            binding.bottomNavDivider.visibility = if (showBar) View.VISIBLE else View.GONE
+            isTopLevel = destination.id in TOP_LEVEL
+            applyBottomInsets(binding.root)
             ViewCompat.requestApplyInsets(binding.root)
         }
 
-        // Edge-to-edge: pad content away from system bars and the keyboard. The bottom bar
-        // pads itself for the navigation bar, so the content only needs it when the bar is hidden.
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            lastInsets = insets
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val bottomBarShown = binding.bottomNavigation.visibility == View.VISIBLE
             view.updatePadding(left = bars.left, top = bars.top, right = bars.right)
-            binding.navHostFragment.updatePadding(
-                bottom = when {
-                    ime.bottom > 0 -> ime.bottom
-                    bottomBarShown -> 0
-                    else -> bars.bottom
-                }
-            )
+            applyBottomInsets(view)
             insets
+        }
+        binding.root.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            applyBottomInsets(view)
         }
 
         if (savedInstanceState == null) openSharedLink(intent)
+    }
+
+    /**
+     * Pads only the portion of the IME or system bar that actually overlaps our root view.
+     * Devices where windowSoftInputMode=adjustResize already shrinks the window have 0 overlap,
+     * preventing double-padding from squeezing ScrollViews to zero height.
+     */
+    private fun applyBottomInsets(rootView: View) {
+        val insets = lastInsets ?: return
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val imeOpen = insets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0
+
+        val showNavBar = isTopLevel && !imeOpen
+        binding.bottomNavigation.isVisible = showNavBar
+        binding.bottomNavDivider.isVisible = showNavBar
+
+        val targetBottom = when {
+            imeOpen -> overlapFromWindowBottom(rootView, ime.bottom)
+            showNavBar -> 0
+            else -> overlapFromWindowBottom(rootView, bars.bottom)
+        }
+        if (binding.navHostFragment.paddingBottom != targetBottom) {
+            binding.navHostFragment.updatePadding(bottom = targetBottom)
+        }
+    }
+
+    private fun overlapFromWindowBottom(view: View, insetBottom: Int): Int {
+        if (view.height == 0 || insetBottom <= 0) return 0
+        val decorHeight = view.rootView.height
+        if (decorHeight == 0) return insetBottom
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        val viewBottom = loc[1] + view.height
+        return (viewBottom - (decorHeight - insetBottom)).coerceAtLeast(0)
     }
 
     override fun onNewIntent(intent: Intent) {

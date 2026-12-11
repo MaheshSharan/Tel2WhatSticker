@@ -18,6 +18,7 @@ import com.maheshsharan.tel2what.MainActivity
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentDownloadConversionBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
+import com.maheshsharan.tel2what.ui.common.formatFileSize
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
@@ -52,6 +53,7 @@ class DownloadConversionFragment : Fragment() {
             return
         }
         val packTitle = arguments?.getString("packTitle").orEmpty().ifBlank { packName }
+        val convertAll = arguments?.getBoolean("convertAll", false) ?: false
         askNotificationPermissionOnce()
 
         val manager = requireAppContainer().conversionManager
@@ -60,7 +62,7 @@ class DownloadConversionFragment : Fragment() {
         binding.recyclerStickers.adapter = adapter
         binding.txtPackTitle.text = packTitle
 
-        viewModel.initAndStart(packName, packTitle) // no-op when this pack is already loaded
+        viewModel.initAndStart(packName, packTitle, convertAll = convertAll) // no-op when this pack is already loaded
 
         collectWithLifecycle(combine(viewModel.progressData, viewModel.stickers) { p, s -> p to s }) { (progress, stickers) ->
             adapter?.submitList(stickers)
@@ -69,11 +71,16 @@ class DownloadConversionFragment : Fragment() {
         }
 
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
-        binding.errorBanner.btnErrorRetry.setOnClickListener { viewModel.initAndStart(packName, packTitle, forceRestart = true) }
+        binding.errorBanner.btnErrorRetry.setOnClickListener {
+            viewModel.initAndStart(packName, packTitle, convertAll = convertAll, forceRestart = true)
+        }
         binding.btnStop.setOnClickListener { viewModel.stopConversion() }
         binding.btnDownloadMore.setOnClickListener {
-            if (viewModel.progressData.value.isStopped) viewModel.initAndStart(packName, packTitle, forceRestart = true)
-            else viewModel.downloadNextBatch()
+            if (viewModel.progressData.value.isStopped) {
+                viewModel.initAndStart(packName, packTitle, convertAll = convertAll, forceRestart = true)
+            } else {
+                viewModel.downloadNextBatch()
+            }
         }
         binding.btnContinue.setOnClickListener {
             val current = viewModel.progressData.value
@@ -103,6 +110,12 @@ class DownloadConversionFragment : Fragment() {
         binding.errorBanner.cardErrorBanner.visibility = if (progress.isError) View.VISIBLE else View.GONE
         progress.errorRes?.let { binding.errorBanner.txtErrorMessage.setText(it) }
         binding.txtEtaSpeed.text = statusText(progress)
+        binding.txtDownloadSpeed.text = if (progress.downloadBytesPerSec > 0L) {
+            getString(R.string.conversion_download_speed, formatFileSize(progress.downloadBytesPerSec))
+        } else {
+            getString(R.string.conversion_download_idle)
+        }
+        binding.txtDownloadSpeed.visibility = if (progress.isBatchFinished) View.GONE else View.VISIBLE
     }
 
     private fun statusText(progress: ConversionProgress): String = when {

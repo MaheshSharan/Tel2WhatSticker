@@ -17,8 +17,6 @@ interface StickerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPack(pack: StickerPackEntity): Long
 
-    // Safe update: generates UPDATE...SET...WHERE, does NOT trigger ForeignKey CASCADE.
-    // Use this for all modifications to an existing pack row that already has child sticker rows.
     @Update
     suspend fun updatePack(pack: StickerPackEntity)
 
@@ -38,22 +36,32 @@ interface StickerDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStickers(stickers: List<StickerEntity>): LongArray
 
-    @Query("SELECT * FROM sticker_packs")
+    /** Library packs only (excludes split WhatsApp export batch rows). */
+    @Query("SELECT * FROM sticker_packs WHERE parentPackId IS NULL")
     fun getAllPacks(): Flow<List<StickerPackEntity>>
 
     @Query("SELECT * FROM sticker_packs WHERE identifier = :packId LIMIT 1")
     suspend fun getPackById(packId: String): StickerPackEntity?
 
-    @Query("SELECT * FROM sticker_packs")
+    @Query("SELECT * FROM sticker_packs WHERE parentPackId IS NULL")
     suspend fun getAllPacksSync(): List<StickerPackEntity>
 
+    @Query("SELECT * FROM sticker_packs WHERE parentPackId = :parentPackId ORDER BY dateAdded ASC, identifier ASC")
+    suspend fun getChildPacksSync(parentPackId: String): List<StickerPackEntity>
+
     // Blocking versions for ContentProvider (which cannot use coroutines)
-    @Query("SELECT * FROM sticker_packs")
-    fun getAllPacksSyncBlocking(): List<StickerPackEntity>
+    @Query(
+        """
+        SELECT * FROM sticker_packs
+        WHERE trayImageFile != ''
+          AND (parentPackId IS NOT NULL
+               OR identifier NOT IN (SELECT DISTINCT parentPackId FROM sticker_packs WHERE parentPackId IS NOT NULL))
+        """
+    )
+    fun getExportablePacksBlocking(): List<StickerPackEntity>
 
     @Query("SELECT * FROM sticker_packs WHERE identifier = :packId LIMIT 1")
     fun getPackByIdBlocking(packId: String): StickerPackEntity?
-
 
     @Query("SELECT * FROM stickers WHERE packId = :packId")
     suspend fun getStickersForPackSync(packId: String): List<StickerEntity>
@@ -65,7 +73,13 @@ interface StickerDao {
     @Query("SELECT * FROM stickers WHERE packId = :packId AND status = 'READY' AND isSelected = 1")
     suspend fun getSelectedReadyStickersForPackSync(packId: String): List<StickerEntity>
 
-    // Blocking version for ContentProvider
+    @Query("SELECT * FROM stickers WHERE exportPackId = :exportPackId AND status = 'READY'")
+    suspend fun getReadyStickersForExportPackSync(exportPackId: String): List<StickerEntity>
+
+    @Query("SELECT * FROM stickers WHERE exportPackId = :exportPackId AND status = 'READY'")
+    fun getReadyStickersForExportPackBlocking(exportPackId: String): List<StickerEntity>
+
+    // Blocking fallback for legacy single-pack exports without exportPackId
     @Query("SELECT * FROM stickers WHERE packId = :packId AND status = 'READY' AND isSelected = 1")
     fun getSelectedReadyStickersForPackSyncBlocking(packId: String): List<StickerEntity>
 
@@ -81,19 +95,24 @@ interface StickerDao {
     @Query("UPDATE stickers SET isSelected = 1 WHERE id IN (:ids)")
     suspend fun markSelected(ids: List<Long>)
 
-    /** Replaces a pack's selection in one transaction. */
     @Transaction
     suspend fun setSelection(packId: String, ids: List<Long>) {
         clearSelection(packId)
         if (ids.isNotEmpty()) markSelected(ids)
     }
 
+    @Query("UPDATE stickers SET exportPackId = :exportPackId WHERE id IN (:ids)")
+    suspend fun assignExportPack(exportPackId: String, ids: List<Long>)
 
-    @Query("DELETE FROM sticker_packs WHERE identifier = :packId")
+    @Query("UPDATE stickers SET exportPackId = NULL WHERE exportPackId = :exportPackId")
+    suspend fun clearExportPackForBatch(exportPackId: String)
+
+    @Query("DELETE FROM sticker_packs WHERE identifier = :packId OR parentPackId = :packId")
     suspend fun deletePack(packId: String)
 
+    @Query("DELETE FROM sticker_packs WHERE parentPackId = :parentPackId AND isExported = 0")
+    suspend fun deleteUnexportedChildPacks(parentPackId: String)
 
     @Query("DELETE FROM stickers WHERE id IN (:ids)")
     suspend fun deleteStickers(ids: List<Long>)
-
 }

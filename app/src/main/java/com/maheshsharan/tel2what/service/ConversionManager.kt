@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
 import com.maheshsharan.tel2what.R
+import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.network.model.TelegramSticker
@@ -25,23 +26,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * App-scoped owner of Telegram pack download + conversion.
  *
  * Uses a two-stage producer/consumer pipeline: parallel download workers stream
  * stickers from the proxy into a bounded channel while conversion workers encode
- * them concurrently, keeping network latency hidden behind CPU encoding.
+ * them concurrently, tracking live network download throughput.
  */
 class ConversionManager(
     private val appContext: Context,
     private val repository: StickerRepository,
-    private val conversionEngine: StickerConversionEngine
+    private val conversionEngine: StickerConversionEngine,
+    private val preferences: AppPreferences
 ) {
     private companion object {
         const val TAG = "Tel2What:ConversionMgr"
@@ -49,6 +53,7 @@ class ConversionManager(
         const val DOWNLOAD_WORKERS = 6
         const val CONVERSION_WORKERS = 4
         const val QUEUE_CAPACITY = 10
+        const val SPEED_TICK_MS = 500L
         const val NETWORK_ATTEMPTS = 3
         const val DEFAULT_EMOJI = "😀"
     }
@@ -57,6 +62,14 @@ class ConversionManager(
         val sticker: TelegramSticker,
         val entityId: Long,
         val cacheFile: File?
+    )
+
+    private data class BatchRunConfig(
+        val batch: List<TelegramSticker>,
+        val entities: List<StickerEntity>,
+        val cacheDir: File,
+        val finalDir: File,
+        val startMs: Long
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -75,14 +88,21 @@ class ConversionManager(
     @Volatile private var currentPackName = ""
     @Volatile private var currentPackTitle = ""
     @Volatile private var currentPackIsAnimated = false
+    @Volatile private var autoContinueAll = false
 
-    fun initAndStart(packName: String, packTitle: String, forceRestart: Boolean = false) {
+    fun initAndStart(
+        packName: String,
+        packTitle: String,
+        convertAll: Boolean = false,
+        forceRestart: Boolean = false
+    ) {
         if (!forceRestart && packName == currentPackName && !_progressData.value.isError) return
 
         val previous = activeJob
         activeJob = null
         currentPackName = packName
         currentPackTitle = packTitle
+        autoContinueAll = convertAll
         pending = emptyList()
         totalInPack = 0
         _stickers.value = emptyList()
@@ -112,7 +132,7 @@ class ConversionManager(
                     isBatchFinished = pending.isEmpty(),
                     isAllFinished = pending.isEmpty()
                 )
-                if (pending.isNotEmpty()) runBatch()
+                if (pending.isNotEmpty()) runPendingBatches()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -127,7 +147,7 @@ class ConversionManager(
         if (_progressData.value.isStopped || _progressData.value.isStopping) return
         activeJob = scope.launch {
             try {
-                runBatch()
+                runPendingBatches()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -161,7 +181,7 @@ class ConversionManager(
             }
             stoppedIds.forEach { repository.updateStickerStatus(it, STATUS_STOPPED) }
             _progressData.update {
-                it.copy(isStopping = false, isStopped = true, isBatchFinished = true)
+                it.copy(isStopping = false, isStopped = true, isBatchFinished = true, downloadBytesPerSec = 0L)
             }
             StickerConversionService.stop(appContext)
         }
@@ -182,6 +202,17 @@ class ConversionManager(
         StickerConversionService.stop(appContext)
     }
 
+    private suspend fun runPendingBatches() {
+        StickerConversionService.start(appContext, currentPackTitle, _progressData.value.overallCompleted, totalInPack)
+        try {
+            do {
+                runSingleBatch()
+            } while (autoContinueAll && pending.isNotEmpty())
+        } finally {
+            StickerConversionService.stop(appContext)
+        }
+    }
+
     /** Ensures the pack row exists and drops unfinished rows so they are retried. Returns READY stickers. */
     private suspend fun prepareResume(packName: String, packTitle: String): List<StickerEntity> {
         if (repository.getPackById(packName) == null) {
@@ -189,7 +220,7 @@ class ConversionManager(
                 StickerPackEntity(
                     identifier = packName,
                     name = packTitle,
-                    publisher = "Telegram",
+                    publisher = preferences.defaultAuthor.ifBlank { "Telegram" },
                     trayImageFile = "",
                     publisherEmail = "",
                     publisherWebsite = "",
@@ -210,12 +241,11 @@ class ConversionManager(
         return ready
     }
 
-    private suspend fun runBatch() {
-        val batch = pending.take(BATCH_SIZE)
+    private suspend fun runSingleBatch() {
+        val batch = if (autoContinueAll) pending else pending.take(BATCH_SIZE)
         if (batch.isEmpty()) return
         pending = pending.drop(batch.size)
         val packName = currentPackName
-        StickerConversionService.start(appContext, currentPackTitle, _progressData.value.overallCompleted, totalInPack)
 
         val placeholders = batch.map {
             StickerEntity(
@@ -234,10 +264,12 @@ class ConversionManager(
         val batchStart = System.currentTimeMillis()
         val batchDone = AtomicInteger(0)
         val overallDone = AtomicInteger(_progressData.value.overallCompleted)
+        val downloadedBytes = AtomicLong(0L)
         _progressData.update {
             it.copy(
                 batchTotal = batch.size,
                 batchCompleted = 0,
+                downloadBytesPerSec = 0L,
                 isBatchFinished = false,
                 isAllFinished = false,
                 errorRes = null,
@@ -249,34 +281,53 @@ class ConversionManager(
         val cacheDir = File(appContext.cacheDir, "telegram/$packName").apply { mkdirs() }
         val finalDir = File(appContext.filesDir, "packs/$packName").apply { mkdirs() }
 
-        executeProducerConsumerBatch(batch, withIds, cacheDir, finalDir) {
-            reportProgress(batchDone.incrementAndGet(), batch.size, overallDone.incrementAndGet(), batchStart)
-        }
+        executeProducerConsumerBatch(
+            config = BatchRunConfig(batch, withIds, cacheDir, finalDir, batchStart),
+            downloadedBytes = downloadedBytes,
+            onItemFinished = {
+                reportProgress(
+                    batchDone = batchDone.incrementAndGet(),
+                    batchTotal = batch.size,
+                    overallDone = overallDone.incrementAndGet(),
+                    batchStart = batchStart,
+                    speedBps = computeSpeedBps(downloadedBytes, batchStart)
+                )
+            }
+        )
 
         val sizeBytes = finalDir.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
-        repository.updatePackSize(packName, sizeBytes)
-        _progressData.update { it.copy(isBatchFinished = true, isAllFinished = pending.isEmpty()) }
-        StickerConversionService.stop(appContext)
+        repository.getPackById(packName)?.let { repository.updatePack(it.copy(sizeBytes = sizeBytes)) }
+        _progressData.update {
+            it.copy(isBatchFinished = true, isAllFinished = pending.isEmpty(), downloadBytesPerSec = 0L)
+        }
     }
 
     private suspend fun executeProducerConsumerBatch(
-        batch: List<TelegramSticker>,
-        withIds: List<StickerEntity>,
-        cacheDir: File,
-        finalDir: File,
+        config: BatchRunConfig,
+        downloadedBytes: AtomicLong,
         onItemFinished: () -> Unit
     ) = coroutineScope {
         val downloadQueue = Channel<QueuedDownload>(QUEUE_CAPACITY)
         val tasks = Channel<Pair<TelegramSticker, Long>>(Channel.UNLIMITED)
-        batch.forEachIndexed { index, sticker -> tasks.trySend(sticker to withIds[index].id) }
+        config.batch.forEachIndexed { index, sticker -> tasks.trySend(sticker to config.entities[index].id) }
         tasks.close()
+
+        val speedTicker = launch {
+            while (isActive) {
+                delay(SPEED_TICK_MS)
+                val speed = computeSpeedBps(downloadedBytes, config.startMs)
+                _progressData.update { it.copy(downloadBytesPerSec = speed) }
+            }
+        }
 
         val remainingProducers = AtomicInteger(DOWNLOAD_WORKERS)
         repeat(DOWNLOAD_WORKERS) {
             launch {
                 try {
                     for ((sticker, id) in tasks) {
-                        val file = downloadStickerToCache(sticker, cacheDir)
+                        val file = downloadStickerToCache(sticker, config.cacheDir) { bytes ->
+                            downloadedBytes.addAndGet(bytes)
+                        }
                         downloadQueue.send(QueuedDownload(sticker, id, file))
                     }
                 } finally {
@@ -287,21 +338,32 @@ class ConversionManager(
             }
         }
 
-        repeat(CONVERSION_WORKERS) {
+        val workers = List(CONVERSION_WORKERS) {
             launch {
                 for (item in downloadQueue) {
-                    val ok = convertDownloadedSticker(item, finalDir)
+                    val ok = convertDownloadedSticker(item, config.finalDir)
                     if (!ok) setStatus(item.entityId, STATUS_FAILED, null)
                     onItemFinished()
                 }
             }
         }
+        workers.forEach { it.join() }
+        speedTicker.cancel()
     }
 
-    private suspend fun downloadStickerToCache(sticker: TelegramSticker, cacheDir: File): File? = try {
+    private fun computeSpeedBps(downloadedBytes: AtomicLong, startMs: Long): Long {
+        val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(100L)
+        return (downloadedBytes.get() * 1000L) / elapsedMs
+    }
+
+    private suspend fun downloadStickerToCache(
+        sticker: TelegramSticker,
+        cacheDir: File,
+        onBytesRead: (Long) -> Unit
+    ): File? = try {
         val base = File(cacheDir, sticker.fileUniqueId)
         val outcome = withRetry {
-            val res = repository.downloadTelegramFile(sticker.fileId, base)
+            val res = repository.downloadTelegramFile(sticker.fileId, base, onBytesRead)
             if (!res.success) error("Download failed")
             res
         }
@@ -361,11 +423,7 @@ class ConversionManager(
             }
         }
         if (id <= 0) return
-        if (imagePath != null) {
-            repository.updateStickerStatusAndFile(id, status, imagePath)
-        } else {
-            repository.updateStickerStatus(id, status)
-        }
+        repository.updateStickerStatus(id, status, imagePath)
     }
 
     private suspend fun ensureTrayIcon(packDir: File, stickerFile: File) = trayMutex.withLock {
@@ -377,9 +435,9 @@ class ConversionManager(
         }
     }
 
-    private fun reportProgress(batchDone: Int, batchTotal: Int, overallDone: Int, batchStart: Long) {
+    private fun reportProgress(batchDone: Int, batchTotal: Int, overallDone: Int, batchStart: Long, speedBps: Long) {
         val elapsedSec = ((System.currentTimeMillis() - batchStart) / 1000.0).coerceAtLeast(0.001)
-        val speed = batchDone / elapsedSec
+        val rate = batchDone / elapsedSec
         val ready = _stickers.value.count { it.status == STATUS_READY }
         _progressData.update {
             it.copy(
@@ -388,14 +446,15 @@ class ConversionManager(
                 batchCompleted = batchDone,
                 batchTotal = batchTotal,
                 readyCount = ready,
-                etaSeconds = if (speed > 0) ((batchTotal - batchDone) / speed).toLong() else null
+                downloadBytesPerSec = speedBps,
+                etaSeconds = if (rate > 0) ((batchTotal - batchDone) / rate).toLong() else null
             )
         }
         StickerConversionService.updateProgress(appContext, overallDone, totalInPack, currentPackTitle)
     }
 
     private fun failPack(@StringRes message: Int) {
-        _progressData.update { it.copy(errorRes = message, isBatchFinished = true, isStopping = false) }
+        _progressData.update { it.copy(errorRes = message, isBatchFinished = true, isStopping = false, downloadBytesPerSec = 0L) }
         StickerConversionService.stop(appContext)
     }
 }

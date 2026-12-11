@@ -39,17 +39,17 @@ class OnboardingPageFragment : Fragment() {
 
         when (arguments?.getInt(ARG_POSITION) ?: 0) {
             0 -> {
-                binding.imgIllustration.setImageResource(R.drawable.ic_onboard_import)
+                binding.imgIllustration.setImageResource(R.drawable.onboarding1)
                 binding.txtTitle.setText(R.string.onboarding_title_1)
                 binding.txtDescription.setText(R.string.onboarding_body_1)
             }
             1 -> {
-                binding.imgIllustration.setImageResource(R.drawable.ic_onboard_convert)
+                binding.imgIllustration.setImageResource(R.drawable.onboarding2)
                 binding.txtTitle.setText(R.string.onboarding_title_2)
                 binding.txtDescription.setText(R.string.onboarding_body_2)
             }
             2 -> {
-                binding.imgIllustration.setImageResource(R.drawable.ic_onboard_export)
+                binding.imgIllustration.setImageResource(R.drawable.onboarding3)
                 binding.txtTitle.setText(R.string.onboarding_title_3)
                 binding.txtDescription.setText(R.string.onboarding_body_3)
             }

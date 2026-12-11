@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
+import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
 import com.maheshsharan.tel2what.utils.ImageProcessor
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed class TrayIconEvent {
-    object NavigateToExport : TrayIconEvent()
+    object Done : TrayIconEvent()
     data class ShowMessage(val messageRes: Int) : TrayIconEvent()
 }
 
@@ -47,15 +48,31 @@ class TrayIconViewModel(
 
     private var packId = ""
 
-    fun load(packId: String, selectedIds: LongArray) {
+    fun load(packId: String, selectedIds: LongArray?) {
         if (this.packId == packId) return
         this.packId = packId
         viewModelScope.launch {
-            val ids = selectedIds.toSet()
-            val chosen = repository.getStickersForPackSync(packId).filter { it.id in ids }
+            val pack = repository.getPackById(packId)
+            val chosen = resolveStickerChoices(packId, pack, selectedIds)
             _stickers.value = chosen
-            if (_selectedPath.value == null) _selectedPath.value = chosen.firstOrNull()?.imageFile
+            if (_selectedPath.value == null) {
+                _selectedPath.value = pack?.trayImageFile?.takeIf { it.isNotBlank() && File(it).exists() }
+                    ?: chosen.firstOrNull()?.imageFile
+            }
         }
+    }
+
+    private suspend fun resolveStickerChoices(
+        packId: String,
+        pack: StickerPackEntity?,
+        selectedIds: LongArray?
+    ): List<StickerEntity> {
+        if (selectedIds != null && selectedIds.isNotEmpty()) {
+            val ids = selectedIds.toSet()
+            return repository.getStickersForPackSync(pack?.parentPackId ?: packId).filter { it.id in ids }
+        }
+        val batchStickers = repository.getReadyStickersForExportPackSync(packId)
+        return batchStickers.ifEmpty { repository.getStickersForPackSync(packId).filter { it.status == "READY" } }
     }
 
     fun select(path: String) {
@@ -64,13 +81,13 @@ class TrayIconViewModel(
 
     fun useCustomImage(uri: Uri) {
         viewModelScope.launch {
-            val out = File(appContext.filesDir, "packs/$packId/tray_custom.webp")
+            val out = File(appContext.cacheDir, "tray_custom_$packId.webp")
             val ok = withContext(Dispatchers.IO) {
                 val temp = File.createTempFile("tray", null, appContext.cacheDir)
                 try {
                     appContext.contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { input.copyTo(it) } }
                     ImageProcessor.processTrayIcon(temp, out)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     false
                 } finally {
                     temp.delete()
@@ -88,16 +105,24 @@ class TrayIconViewModel(
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 if (source == null) return@withContext true
-                val tray = File(appContext.filesDir, "packs/$packId/tray.webp")
                 val pack = repository.getPackById(packId) ?: return@withContext false
-                // Write to a temp file first: the source may be tray.webp itself.
-                val temp = File(tray.parentFile, "tray.tmp")
-                val processed = ImageProcessor.processTrayIcon(File(source), temp) && temp.renameTo(tray)
-                if (processed) repository.updatePack(pack.copy(trayImageFile = tray.absolutePath))
+                val parentFolder = pack.parentPackId ?: packId
+                val fallbackTray = File(appContext.filesDir, "packs/$parentFolder/tray_$packId.webp")
+                val tray = pack.trayImageFile.takeIf { it.isNotBlank() }?.let { File(it) } ?: fallbackTray
+                tray.parentFile?.mkdirs()
+                // Write to a temp file first: the source may be the target tray file itself.
+                val temp = File(tray.parentFile, "tray_${packId}.tmp")
+                val processed = ImageProcessor.processTrayIcon(File(source), temp) &&
+                    (!tray.exists() || tray.delete()) &&
+                    temp.renameTo(tray)
+                if (processed) {
+                    val nextVer = ((pack.imageDataVersion.toIntOrNull() ?: 1) + 1).toString()
+                    repository.updatePack(pack.copy(trayImageFile = tray.absolutePath, imageDataVersion = nextVer))
+                }
                 processed
             }
             _isSaving.value = false
-            _events.send(if (ok) TrayIconEvent.NavigateToExport else TrayIconEvent.ShowMessage(R.string.tray_save_failed))
+            _events.send(if (ok) TrayIconEvent.Done else TrayIconEvent.ShowMessage(R.string.tray_save_failed))
         }
     }
 }

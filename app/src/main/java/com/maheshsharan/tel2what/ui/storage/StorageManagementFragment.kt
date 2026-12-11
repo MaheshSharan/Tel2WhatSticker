@@ -60,6 +60,13 @@ class StorageManagementFragment : Fragment() {
             binding.emptyStorage.stateEmptyContainer.visibility = if (empty) View.VISIBLE else View.GONE
             binding.recyclerStoragePacks.visibility = if (state.packs.isNotEmpty()) View.VISIBLE else View.GONE
             binding.txtTotalSize.text = formatFileSize(state.totalBytes)
+            binding.txtCacheSize.text = getString(R.string.storage_cache_pill, formatFileSize(state.cacheBytes))
+            val packCount = state.packs.size
+            binding.txtPackCount.text = if (packCount > 0) {
+                resources.getQuantityString(R.plurals.storage_pack_count, packCount, packCount)
+            } else {
+                ""
+            }
             binding.btnDeleteAll.isEnabled = state.packs.isNotEmpty()
             binding.btnClearCache.isEnabled = state.cacheBytes > 0
             adapter?.submitList(state.packs)

@@ -25,7 +25,11 @@ class FileDownloader(
         const val MAX_BYTES = 20L * 1024 * 1024
     }
 
-    suspend fun downloadProxyFile(proxyPath: String, destBaseFile: File): DownloadOutcome = withContext(Dispatchers.IO) {
+    suspend fun downloadProxyFile(
+        proxyPath: String,
+        destBaseFile: File,
+        onBytesRead: ((Long) -> Unit)? = null
+    ): DownloadOutcome = withContext(Dispatchers.IO) {
         destBaseFile.parentFile?.mkdirs()
         val temp = File(destBaseFile.path + ".part")
         try {
@@ -41,7 +45,7 @@ class FileDownloader(
                 } else {
                     destBaseFile
                 }
-                if (!streamToTemp(res, temp)) return@withContext DownloadOutcome(false)
+                if (!streamToTemp(res, temp, onBytesRead)) return@withContext DownloadOutcome(false)
                 val moved = temp.renameTo(finalFile)
                 DownloadOutcome(moved, ext)
             }
@@ -57,15 +61,19 @@ class FileDownloader(
         }
     }
 
-    private fun streamToTemp(res: Response, temp: File): Boolean {
+    private fun streamToTemp(res: Response, temp: File, onBytesRead: ((Long) -> Unit)?): Boolean {
         val body = res.body
         if (!res.isSuccessful || body == null || body.contentLength() > MAX_BYTES) return false
         return body.byteStream().use { input ->
-            temp.outputStream().use { output -> copyWithinLimit(input, output) }
+            temp.outputStream().use { output -> copyWithinLimit(input, output, onBytesRead) }
         }
     }
 
-    private fun copyWithinLimit(input: java.io.InputStream, output: java.io.OutputStream): Boolean {
+    private fun copyWithinLimit(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        onBytesRead: ((Long) -> Unit)?
+    ): Boolean {
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         var total = 0L
         while (true) {
@@ -74,6 +82,7 @@ class FileDownloader(
             total += read
             if (total > MAX_BYTES) return false
             output.write(buffer, 0, read)
+            onBytesRead?.invoke(read.toLong())
         }
     }
 

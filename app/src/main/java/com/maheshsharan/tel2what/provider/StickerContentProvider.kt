@@ -113,7 +113,7 @@ class StickerContentProvider : ContentProvider() {
             listOfNotNull(database.stickerDao().getPackByIdBlocking(identifier))
         } else {
             // Only packs WhatsApp can actually show: a tray icon is mandatory.
-            database.stickerDao().getAllPacksSyncBlocking().filter { it.trayImageFile.isNotEmpty() }
+            database.stickerDao().getExportablePacksBlocking()
         }
         for (pack in packs) {
             Log.i(TAG, "Provider:packMetadata id=${pack.identifier} tray=${pack.trayImageFile}")
@@ -152,8 +152,9 @@ class StickerContentProvider : ContentProvider() {
             )
         )
 
-        // Use synchronous DAO call directly - no runBlocking needed
-        val stickers = database.stickerDao().getSelectedReadyStickersForPackSyncBlocking(identifier)
+        val dao = database.stickerDao()
+        val stickers = dao.getReadyStickersForExportPackBlocking(identifier)
+            .ifEmpty { dao.getSelectedReadyStickersForPackSyncBlocking(identifier) }
         Log.i(TAG, "Provider:getStickers id=$identifier count=${stickers.size}")
         for (sticker in stickers) {
             cursor.addRow(
@@ -230,8 +231,9 @@ class StickerContentProvider : ContentProvider() {
             return File(pack.trayImageFile)
         }
 
-        // 2. Check sticker files (all, not just selected — so tray icon alt paths also work)
-        val stickers = database.stickerDao().getStickersForPackSyncBlocking(packId)
+        // 2. Check sticker files on the library pack (child batches share parent's files)
+        val parentPackId = pack?.parentPackId ?: packId
+        val stickers = database.stickerDao().getStickersForPackSyncBlocking(parentPackId)
         return stickers
             .map { File(it.imageFile) }
             .firstOrNull { it.name == fileName }

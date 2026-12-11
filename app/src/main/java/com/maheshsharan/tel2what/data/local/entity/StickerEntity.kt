@@ -15,7 +15,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["packId"])]
+    indices = [Index(value = ["packId"]), Index(value = ["exportPackId"])]
 )
 data class StickerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -25,5 +25,7 @@ data class StickerEntity(
     val accessibilityText: String,
     val status: String, // DOWNLOADING, CONVERTING, READY, FAILED
     val isSelected: Boolean = false,
-    val isAnimated: Boolean = false
+    val isAnimated: Boolean = false,
+    /** Identifier of the child export batch this sticker is assigned to, or null if not yet assigned. */
+    val exportPackId: String? = null
 )

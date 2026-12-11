@@ -19,6 +19,7 @@
         android:id="@+id/bottomNavDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
+        android:alpha="0.45"
         android:background="?attr/colorOutline" />
 
     <com.google.android.material.bottomnavigation.BottomNavigationView
