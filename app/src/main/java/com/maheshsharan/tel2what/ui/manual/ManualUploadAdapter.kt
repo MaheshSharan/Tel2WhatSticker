@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemManualUploadBinding
+import com.maheshsharan.tel2what.ui.common.clearImage
 
 data class ManualUploadRow(
     val item: ManualUploadItem,
@@ -82,7 +83,7 @@ class ManualUploadAdapter(
         }
 
         fun clearImage() {
-            Glide.with(binding.root.context).clear(binding.imgUploadSticker)
+            binding.imgUploadSticker.clearImage()
         }
     }
 

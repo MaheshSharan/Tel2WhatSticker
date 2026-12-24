@@ -11,9 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster conversion**: a cheap low-quality probe predicts which quality step fits 500 KB instead of re-encoding every step, sharp YUV is off, still images try quality 100 first, and devices with 8 cores and 6 GB+ RAM convert 4 animated stickers at once (was 2).
 - **Faster downloads**: 12 parallel downloads (was 6) that no longer wait for conversion, and the proxy Worker now runs next to Telegram's API in Amsterdam.
 - The download speed readout shows the last second of network traffic instead of an average diluted by conversion time, then says "Downloaded, now converting" once every download has ended.
+- The app builds for devices with 16 KB memory pages.
+- The privacy policy now describes the proxy, the per-install key and the update check.
 
 ### Fixed
-- Stickers failing when a large pack hit the proxy's rate limit: the app now waits and retries, and the per-device limit fits a full 120-sticker pack.
+- Crash when the phone rotated, was resized or switched dark mode on a screen with a list, which also stopped a running conversion.
+- Export: pack names, authors and icons are kept when you go back to change the selection, scroll the list or leave the screen, and "Added" is saved even if Android closes the app while WhatsApp is open.
+- Import: the found pack stays on screen after rotation.
+- A second custom tray icon now shows in the preview.
+- Stickers failing when a large pack hit the proxy's rate limit: the app now waits and retries, and the per-device limit fits two full 120-sticker packs a minute.
 
 ## [1.2.0] - 2026-12-11
 

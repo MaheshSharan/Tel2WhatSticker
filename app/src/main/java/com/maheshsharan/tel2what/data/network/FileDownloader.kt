@@ -33,10 +33,11 @@ class FileDownloader(
         destBaseFile.parentFile?.mkdirs()
         val temp = File(destBaseFile.path + ".part")
         try {
-            var response = client.newCall(auth.signedGet(proxyPath)).await()
+            val request = auth.signedGet(proxyPath)
+            var response = client.newCall(request).await()
             if (response.code == 401) {
                 response.close()
-                response = client.newCall(auth.refreshCertAndSignedGet(proxyPath)).await()
+                response = client.newCall(auth.refreshCertAndSignedGet(proxyPath, request)).await()
             }
             response.use { res ->
                 if (res.code == 429) return@withContext DownloadOutcome(false, rateLimited = true)

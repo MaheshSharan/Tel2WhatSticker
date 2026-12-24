@@ -55,7 +55,7 @@ class TelegramImportFragment : Fragment() {
         binding.rulesBanner.txtRulesText.setText(R.string.rule_telegram_batch)
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
         binding.layoutStickerLink.setEndIconOnClickListener { pasteFromClipboard() }
-        binding.etStickerLink.doAfterTextChanged { if (!settingTextFromCode) viewModel.reset() }
+        binding.etStickerLink.doAfterTextChanged { if (!settingTextFromCode) viewModel.onInputChanged(it?.toString().orEmpty()) }
         binding.etStickerLink.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO) {
                 fetchFromInput()

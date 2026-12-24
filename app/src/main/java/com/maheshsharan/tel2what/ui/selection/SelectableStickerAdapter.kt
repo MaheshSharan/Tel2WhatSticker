@@ -7,10 +7,10 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemSelectableStickerBinding
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 class SelectableStickerAdapter(
@@ -28,7 +28,7 @@ class SelectableStickerAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
-        Glide.with(holder.itemView).clear(holder.binding.imgSticker)
+        holder.binding.imgSticker.clearImage()
     }
 
     class ViewHolder(val binding: ItemSelectableStickerBinding) : RecyclerView.ViewHolder(binding.root) {

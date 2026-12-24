@@ -6,11 +6,11 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.databinding.ItemTrayIconBinding
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 data class TrayIconRow(val entity: StickerEntity, val isSelected: Boolean)
@@ -34,7 +34,7 @@ class TrayIconAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
-        Glide.with(holder.itemView).clear(holder.binding.imgTrayIcon)
+        holder.binding.imgTrayIcon.clearImage()
     }
 
     class ViewHolder(val binding: ItemTrayIconBinding) : RecyclerView.ViewHolder(binding.root) {

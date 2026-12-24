@@ -8,12 +8,14 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemExportBatchBinding
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 class ExportBatchAdapter(
+    /** Current (name, author) text of a batch; newer than the list item while the user types. */
+    private val draftOf: (String) -> Pair<String, String>?,
     private val onTrayClick: (String) -> Unit,
     private val onNameChanged: (String, String) -> Unit,
     private val onAuthorChanged: (String, String) -> Unit,
@@ -31,7 +33,7 @@ class ExportBatchAdapter(
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
         holder.clearWatchers()
-        Glide.with(holder.itemView).clear(holder.binding.imgTrayPreview)
+        holder.binding.imgTrayPreview.clearImage()
     }
 
     inner class ViewHolder(val binding: ItemExportBatchBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -64,8 +66,9 @@ class ExportBatchAdapter(
             binding.btnBatchExport.isEnabled = !item.isLaunching && item.stickerCount > 0
             binding.btnBatchUpdate.isEnabled = !item.isLaunching && item.stickerCount > 0
 
-            if (binding.etPackName.text?.toString() != item.draftName) binding.etPackName.setText(item.draftName)
-            if (binding.etAuthorName.text?.toString() != item.draftAuthor) binding.etAuthorName.setText(item.draftAuthor)
+            val (name, author) = draftOf(boundBatchId) ?: (item.draftName to item.draftAuthor)
+            if (binding.etPackName.text?.toString() != name) binding.etPackName.setText(name)
+            if (binding.etAuthorName.text?.toString() != author) binding.etAuthorName.setText(author)
             binding.layoutPackName.error = resolveError(ctx, item.nameErrorRes)
             binding.layoutAuthorName.error = resolveError(ctx, item.authorErrorRes)
 

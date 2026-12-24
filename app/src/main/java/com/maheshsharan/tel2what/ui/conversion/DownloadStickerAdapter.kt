@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
@@ -16,6 +15,7 @@ import com.maheshsharan.tel2what.service.STATUS_DOWNLOADING
 import com.maheshsharan.tel2what.service.STATUS_FAILED
 import com.maheshsharan.tel2what.service.STATUS_READY
 import com.maheshsharan.tel2what.service.STATUS_STOPPED
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 class DownloadStickerAdapter : ListAdapter<StickerEntity, DownloadStickerAdapter.ViewHolder>(Diff) {
@@ -55,7 +55,7 @@ class DownloadStickerAdapter : ListAdapter<StickerEntity, DownloadStickerAdapter
         }
 
         fun clear() {
-            Glide.with(binding.root).clear(binding.imgSticker)
+            binding.imgSticker.clearImage()
             binding.imgSticker.setImageDrawable(null)
         }
     }

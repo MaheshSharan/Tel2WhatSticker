@@ -52,8 +52,11 @@ class ProxyAuthManager(
         return buildSignedGet(path, cert)
     }
 
-    suspend fun refreshCertAndSignedGet(path: String): Request {
-        val cert = registerMutex.withLock { registerNewCert() }
+    /** Replaces the cert that [rejected] used. Parallel rejections share one new registration. */
+    suspend fun refreshCertAndSignedGet(path: String, rejected: Request): Request {
+        val cert = registerMutex.withLock {
+            prefs.getString(KEY_CERT, null)?.takeIf { it != rejected.header(HEADER_CERT) } ?: registerNewCert()
+        }
         return buildSignedGet(path, cert)
     }
 
@@ -64,7 +67,7 @@ class ProxyAuthManager(
         val sig = signWithDeviceKey(canonical.toByteArray(Charsets.UTF_8))
         return Request.Builder()
             .url(baseUrl.trimEnd('/') + path)
-            .header("X-Device-Cert", cert)
+            .header(HEADER_CERT, cert)
             .header("X-Timestamp", ts)
             .header("X-Nonce", nonce)
             .header("X-Signature", sig)
@@ -186,6 +189,7 @@ class ProxyAuthManager(
     companion object {
         private const val PREFS_NAME = "tel2what_proxy_auth"
         private const val KEY_CERT = "device_cert"
+        private const val HEADER_CERT = "X-Device-Cert"
         private const val KEY_EXP = "device_cert_exp"
         private const val KEY_ALIAS = "tel2what_device_ecdsa_v1"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"

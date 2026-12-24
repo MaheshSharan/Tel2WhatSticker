@@ -6,10 +6,13 @@ import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.AppPreferences
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.data.repository.StickerRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ExportBatchUi(
     val batchIndex: Int,
@@ -43,8 +46,12 @@ class ExportViewModel(
     // Draft text kept outside StateFlow emissions so typing inside RecyclerView never steals focus.
     private val drafts = mutableMapOf<String, Pair<String, String>>()
 
+    private var loadJob: Job? = null
+
+    fun draft(batchId: String): Pair<String, String>? = drafts[batchId]
+
     fun load(parentPackId: String) {
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val raw = repository.getChildPacksSync(parentPackId)
                 .ifEmpty { listOfNotNull(repository.getPackById(parentPackId)) }
             val multi = raw.size > 1
@@ -92,18 +99,21 @@ class ExportViewModel(
         _state.value = _state.value.copy(batches = updated)
         viewModelScope.launch {
             updated.forEach { item ->
-                repository.updatePack(item.pack.copy(name = item.draftName.trim().ifEmpty { item.pack.name }, publisher = sourceAuthor))
+                repository.updatePackInfo(item.pack.identifier, item.draftName.trim().ifEmpty { item.pack.name }, sourceAuthor)
             }
         }
     }
 
-    suspend fun persistDrafts() {
-        _state.value.batches.forEach { item ->
-            val draft = drafts[item.pack.identifier] ?: return@forEach
-            val newName = draft.first.trim().ifEmpty { item.pack.name }.take(MAX_NAME_LENGTH)
-            val newAuthor = draft.second.trim().ifEmpty { item.pack.publisher }.take(MAX_NAME_LENGTH)
-            if (newName != item.pack.name || newAuthor != item.pack.publisher) {
-                repository.updatePack(item.pack.copy(name = newName, publisher = newAuthor))
+    /** Keeps typed names and authors when the screen goes away. */
+    fun saveDrafts() {
+        viewModelScope.launch {
+            withContext(NonCancellable) { // Back clears this ViewModel right after onStop
+                _state.value.batches.forEach { item ->
+                    val draft = drafts[item.pack.identifier] ?: return@forEach
+                    val name = draft.first.trim().ifEmpty { item.pack.name }.take(MAX_NAME_LENGTH)
+                    val author = draft.second.trim().ifEmpty { item.pack.publisher }.take(MAX_NAME_LENGTH)
+                    repository.updatePackInfo(item.pack.identifier, name, author)
+                }
             }
         }
     }
@@ -137,10 +147,12 @@ class ExportViewModel(
     }
 
     fun markExported(batchId: String) {
-        val current = _state.value.batches.firstOrNull { it.pack.identifier == batchId } ?: return
-        val exportedPack = current.pack.copy(isExported = true)
-        viewModelScope.launch { repository.updatePack(exportedPack) }
-        updateBatch(batchId) { it.copy(pack = exportedPack, isLaunching = false) }
+        viewModelScope.launch {
+            // By id, not from the list: after a process restart the result arrives before the list has loaded.
+            repository.markPackExported(batchId)
+            loadJob?.join()
+            updateBatch(batchId) { it.copy(pack = it.pack.copy(isExported = true), isLaunching = false) }
+        }
     }
 
     fun clearLaunching(batchId: String) {

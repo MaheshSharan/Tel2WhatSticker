@@ -68,6 +68,12 @@ fun ImageView.loadStickerFile(path: String, animate: Boolean = false) {
     (if (animate) request else request.dontAnimate()).into(this)
 }
 
+/**
+ * Cancels this view's Glide load. Lists recycle their rows while the activity is being destroyed,
+ * where Glide.with(view) throws "You cannot start a load for a destroyed activity".
+ */
+fun ImageView.clearImage() = Glide.with(context.applicationContext).clear(this)
+
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
     return when {

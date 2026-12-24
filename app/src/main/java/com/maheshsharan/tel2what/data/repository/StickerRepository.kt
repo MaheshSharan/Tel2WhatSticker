@@ -78,57 +78,84 @@ class StickerRepository(
     suspend fun getStickersForPackSync(packId: String): List<StickerEntity> =
         stickerDao.getStickersForPackSync(packId)
 
+    suspend fun updatePackInfo(packId: String, name: String, publisher: String) {
+        stickerDao.updatePackInfo(packId, name, publisher)
+    }
+
+    suspend fun markPackExported(packId: String) {
+        stickerDao.markPackExported(packId)
+    }
+
     /**
      * Partitions currently selected ready stickers into WhatsApp-sized child batches (3..30).
-     * Existing exported batches are preserved; unexported child batches are rebuilt cleanly.
+     * Batches already in WhatsApp are left alone; the others keep their name, author and icon
+     * and only get their new stickers.
      */
     suspend fun prepareExportBatches(parentPackId: String, appFilesDir: File): List<StickerPackEntity> =
         withContext(Dispatchers.IO) {
             val parent = stickerDao.getPackById(parentPackId) ?: return@withContext emptyList()
-            val selected = stickerDao.getSelectedReadyStickersForPackSync(parentPackId)
-            val existingChildren = stickerDao.getChildPacksSync(parentPackId)
-            val (exportedChildren, unexportedChildren) = existingChildren.partition { it.isExported }
-
-            unexportedChildren.forEach { stickerDao.clearExportPackForBatch(it.identifier) }
-            stickerDao.deleteUnexportedChildPacks(parentPackId)
-
-            val exportedIds = exportedChildren.map { it.identifier }.toSet()
-            val newStickers = selected.filter { it.exportPackId !in exportedIds }
-            if (newStickers.size < BatchPartitioner.MIN_STICKERS) {
-                return@withContext stickerDao.getChildPacksSync(parentPackId)
-            }
-
+            val children = stickerDao.getChildPacksSync(parentPackId)
+            val exportedIds = children.filter { it.isExported }.map { it.identifier }.toSet()
+            val newStickers = stickerDao.getSelectedReadyStickersForPackSync(parentPackId).filter { it.exportPackId !in exportedIds }
             val chunks = BatchPartitioner.partition(newStickers)
-            var nextNum = nextBatchNumber(exportedChildren, parentPackId)
-            val packDir = File(appFilesDir, "packs/$parentPackId").apply { mkdirs() }
-            val multiBatch = (exportedChildren.size + chunks.size) > 1
 
-            for (chunk in chunks) {
-                val num = nextNum++
-                val batchId = "${parentPackId}__b$num"
-                val trayFile = File(packDir, "tray_b$num.webp")
-                val trayOk = chunk.any { ImageProcessor.processTrayIcon(File(it.imageFile), trayFile) }
-                val animated = chunk.any { it.isAnimated }
-                val batchName = if (multiBatch) "${parent.name} ($num)" else parent.name
-                val batchPack = parent.copy(
-                    identifier = batchId,
-                    name = batchName,
-                    trayImageFile = if (trayOk) trayFile.absolutePath else parent.trayImageFile,
-                    animatedStickerPack = animated,
-                    imageDataVersion = "1",
-                    dateAdded = System.currentTimeMillis() + num,
-                    parentPackId = parentPackId,
-                    isExported = false
-                )
-                stickerDao.upsertPack(batchPack)
-                stickerDao.assignExportPack(batchId, chunk.map { it.id })
+            val packDir = File(appFilesDir, "packs/$parentPackId").apply { mkdirs() }
+            val batches = planExportBatches(parent, children, chunks, System.currentTimeMillis()).zip(chunks) { pack, chunk ->
+                withTrayIcon(pack, chunk, parent, packDir) to chunk.map { it.id }
             }
+            stickerDao.replaceExportBatches(children.filter { !it.isExported }.map { it.identifier }, batches)
             stickerDao.getChildPacksSync(parentPackId)
         }
+}
 
-    private fun nextBatchNumber(existing: List<StickerPackEntity>, parentPackId: String): Int {
-        val prefix = "${parentPackId}__b"
-        val maxExisting = existing.mapNotNull { it.identifier.removePrefix(prefix).toIntOrNull() }.maxOrNull() ?: 0
-        return maxExisting + 1
+/** Gives [pack] an icon made from its first usable sticker, unless it already has one. */
+private fun withTrayIcon(
+    pack: StickerPackEntity,
+    stickers: List<StickerEntity>,
+    parent: StickerPackEntity,
+    packDir: File
+): StickerPackEntity {
+    if (pack.trayImageFile.isNotEmpty() && File(pack.trayImageFile).exists()) return pack
+    val trayFile = File(packDir, "tray_${pack.identifier.substringAfterLast("__")}.webp")
+    val created = stickers.any { ImageProcessor.processTrayIcon(File(it.imageFile), trayFile) }
+    return pack.copy(trayImageFile = if (created) trayFile.absolutePath else parent.trayImageFile)
+}
+
+/**
+ * One WhatsApp batch per chunk, in order. The n-th chunk reuses the n-th batch that isn't in WhatsApp
+ * yet, so going back to change the selection never throws away the user's name, author or icon.
+ * New batches come back without a tray icon.
+ */
+internal fun planExportBatches(
+    parent: StickerPackEntity,
+    children: List<StickerPackEntity>,
+    chunks: List<List<StickerEntity>>,
+    now: Long
+): List<StickerPackEntity> {
+    val prefix = "${parent.identifier}__b"
+    fun numberOf(pack: StickerPackEntity) = pack.identifier.removePrefix(prefix).toIntOrNull() ?: 0
+    val (exported, reusable) = children.partition { it.isExported }
+    val multiBatch = exported.size + chunks.size > 1
+    var nextNumber = (children.maxOfOrNull { numberOf(it) } ?: 0) + 1
+    return chunks.mapIndexed { i, chunk ->
+        val previous = reusable.getOrNull(i)
+        val number = previous?.let { numberOf(it) } ?: nextNumber++
+        val defaultName = if (multiBatch) "${parent.name} ($number)" else parent.name
+        val animated = chunk.any { it.isAnimated }
+        if (previous != null) {
+            val isDefaultName = previous.name == parent.name || previous.name == "${parent.name} ($number)"
+            previous.copy(name = if (isDefaultName) defaultName else previous.name, animatedStickerPack = animated)
+        } else {
+            parent.copy(
+                identifier = "$prefix$number",
+                name = defaultName,
+                trayImageFile = "",
+                animatedStickerPack = animated,
+                imageDataVersion = "1",
+                dateAdded = now + number,
+                parentPackId = parent.identifier,
+                isExported = false
+            )
+        }
     }
 }
