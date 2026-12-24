@@ -65,7 +65,6 @@ class TrayIconSelectionFragment : Fragment() {
         }
         collectWithLifecycle(viewModel.isSaving) { saving ->
             binding.btnContinue.isEnabled = !saving
-            binding.btnSkip.isEnabled = !saving
         }
         collectWithLifecycle(viewModel.events) { event ->
             when (event) {
@@ -76,7 +75,6 @@ class TrayIconSelectionFragment : Fragment() {
 
         viewModel.load(packName, selectedIds)
         binding.btnBack.setOnClickListener { findNavController().navigateUp() }
-        binding.btnSkip.setOnClickListener { findNavController().navigateUp() }
         binding.btnCustomImage.setOnClickListener {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }

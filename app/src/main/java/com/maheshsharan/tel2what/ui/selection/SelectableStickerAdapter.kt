@@ -40,6 +40,9 @@ class SelectableStickerAdapter(
             binding.imgSelected.visibility = if (item.isSelected) View.VISIBLE else View.GONE
             binding.badgeExported.visibility = if (item.isInExportedBatch) View.VISIBLE else View.GONE
             binding.root.isSelected = item.isSelected
+            val name = binding.root.context.getString(R.string.cd_sticker_emoji, bindingAdapterPosition + 1, item.entity.emojis)
+            binding.root.contentDescription =
+                if (item.isInExportedBatch) "$name, ${binding.root.context.getString(R.string.selection_exported_badge)}" else name
             binding.root.stateDescription = binding.root.context.getString(
                 if (item.isSelected) R.string.state_selected else R.string.state_not_selected
             )

@@ -18,7 +18,9 @@
     <color name="surface_light">#FFFFFF</color>
     <color name="surface_container_light">#EFF4F1</color>
     <color name="surface_variant_light">#E8EFEC</color>
-    <color name="outline_light">#D1DCD6</color>
+    <color name="surface_container_highest_light">#DFE8E4</color>
+    <color name="outline_light">#7A8C84</color>
+    <color name="outline_variant_light">#D1DCD6</color>
     <color name="text_main_light">#0F1915</color>
     <color name="text_sec_light">#465B52</color>
 
@@ -27,13 +29,15 @@
     <color name="surface_dark">#111B21</color>
     <color name="surface_container_dark">#182229</color>
     <color name="surface_variant_dark">#1F2C33</color>
-    <color name="outline_dark">#233138</color>
+    <color name="surface_container_highest_dark">#2A3942</color>
+    <color name="outline_dark">#64757F</color>
+    <color name="outline_variant_dark">#233138</color>
     <color name="text_main_dark">#E9EDEF</color>
     <color name="text_sec_dark">#8696A0</color>
 
     <!-- Semantic Status & Shimmer -->
     <color name="error_light">#C62828</color>
-    <color name="error_dark">#EF5350</color>
+    <color name="error_dark">#F26562</color>
     <color name="error_container_light">#FDECEC</color>
     <color name="error_container_dark">#3A1919</color>
     <color name="on_error_container_light">#7F1D1D</color>
@@ -46,6 +50,6 @@
     <color name="shimmer_highlight_dark">#223039</color>
 
     <color name="launcher_background">#FFFFFF</color>
-    <color name="splash_background">#0B141A</color>
+    <color name="splash_background">#F6F8F7</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

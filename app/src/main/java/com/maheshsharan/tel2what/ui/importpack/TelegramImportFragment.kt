@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
@@ -14,6 +15,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentTelegramImportBinding
@@ -38,6 +40,7 @@ class TelegramImportFragment : Fragment() {
 
     private lateinit var viewModel: TelegramImportViewModel
     private var settingTextFromCode = false
+    private var dialog: AlertDialog? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentTelegramImportBinding.inflate(inflater, container, false)
@@ -163,6 +166,21 @@ class TelegramImportFragment : Fragment() {
     }
 
     private fun openConversion(packName: String, packTitle: String, convertAll: Boolean) {
+        val running = requireAppContainer().conversionManager.progressData.value
+        if (!running.isRunning || running.packName == packName) {
+            startConversion(packName, packTitle, convertAll)
+            return
+        }
+        dialog?.dismiss()
+        dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.import_replace_title, running.packTitle))
+            .setMessage(R.string.import_replace_message)
+            .setPositiveButton(R.string.import_replace_confirm) { _, _ -> startConversion(packName, packTitle, convertAll) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun startConversion(packName: String, packTitle: String, convertAll: Boolean) {
         navigateSafely(
             R.id.action_telegramImportFragment_to_downloadConversionFragment,
             Bundle().apply {
@@ -209,6 +227,8 @@ class TelegramImportFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        dialog?.dismiss()
+        dialog = null
         Glide.with(this).clear(binding.imgPreviewThumb)
         _binding = null
         super.onDestroyView()

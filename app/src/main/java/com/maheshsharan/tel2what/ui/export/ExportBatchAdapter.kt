@@ -12,6 +12,7 @@ import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemExportBatchBinding
 import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
+import com.maheshsharan.tel2what.ui.common.stackForLargeText
 
 class ExportBatchAdapter(
     /** Current (name, author) text of a batch; newer than the list item while the user types. */
@@ -40,6 +41,10 @@ class ExportBatchAdapter(
         private var boundBatchId = ""
         private var nameWatcher: TextWatcher? = null
         private var authorWatcher: TextWatcher? = null
+
+        init {
+            binding.headerRow.stackForLargeText()
+        }
 
         fun clearWatchers() {
             nameWatcher?.let { binding.etPackName.removeTextChangedListener(it) }

@@ -20,16 +20,17 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="start"
-                android:letterSpacing="-0.02"
-                android:text="@string/nav_packs"
-                android:textColor="?attr/colorOnSurface"
-                android:textFontWeight="700"
-                android:textSize="21sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
+                <TextView
+                    style="@style/Widget.Tel2What.ToolbarTitle"
+                    android:text="@string/nav_packs" />
+
+            </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -86,7 +87,7 @@
                     app:cardBackgroundColor="?attr/colorSurface"
                     app:cardCornerRadius="12dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="?attr/colorOutline"
+                    app:strokeColor="?attr/colorOutlineVariant"
                     app:strokeWidth="1dp">
 
                     <TextView
@@ -103,6 +104,7 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/storageActions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -115,7 +117,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:text="@string/storage_clear_cache"
                     android:textSize="14sp" />
 
@@ -126,7 +128,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:minHeight="44dp"
+                    android:minHeight="48dp"
                     android:text="@string/storage_delete_all"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -148,6 +150,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:accessibilityHeading="true"
             android:text="@string/storage_your_packs"
             android:textColor="?attr/colorOnSurface"
             android:textFontWeight="700"

@@ -108,7 +108,7 @@ class ConversionManager(
         pending = emptyList()
         totalInPack = 0
         _stickers.value = emptyList()
-        _progressData.value = ConversionProgress()
+        _progressData.value = ConversionProgress(packName, packTitle)
 
         activeJob = scope.launch {
             previous?.let {
@@ -128,6 +128,8 @@ class ConversionManager(
                 totalInPack = set.stickers.size
                 _stickers.value = ready
                 _progressData.value = ConversionProgress(
+                    packName = packName,
+                    packTitle = packTitle,
                     overallTotal = totalInPack,
                     overallCompleted = ready.size,
                     readyCount = ready.size,

@@ -30,7 +30,7 @@
                 app:cardBackgroundColor="?attr/colorSurfaceVariant"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutline"
+                app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -51,6 +51,7 @@
                 android:orientation="vertical">
 
                 <LinearLayout
+                    android:id="@+id/headerRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -94,9 +95,9 @@
                     android:id="@+id/txtChangeTray"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:paddingVertical="4dp"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
                     android:text="@string/export_change_tray"
                     android:textColor="?attr/colorPrimary"
                     android:textFontWeight="600"
@@ -158,9 +159,9 @@
             android:id="@+id/btnApplyAuthorAll"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="wrap_content"
             android:layout_gravity="end"
-            android:minHeight="36dp"
+            android:minHeight="48dp"
             android:paddingHorizontal="8dp"
             android:text="@string/export_apply_author_all"
             android:textColor="?attr/colorPrimary"

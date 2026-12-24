@@ -18,9 +18,14 @@
         <item name="colorSurfaceVariant">@color/surface_variant_dark</item>
         <item name="colorOnSurfaceVariant">@color/text_sec_dark</item>
         <item name="colorSurfaceContainer">@color/surface_container_dark</item>
-        <item name="colorSurfaceContainerLow">@color/surface_container_dark</item>
+        <item name="colorSurfaceContainerLow">@color/surface_dark</item>
+        <item name="colorSurfaceContainerHigh">@color/surface_variant_dark</item>
+        <item name="colorSurfaceContainerHighest">@color/surface_container_highest_dark</item>
+        <item name="colorSurfaceInverse">@color/surface_variant_light</item>
+        <item name="colorOnSurfaceInverse">@color/text_main_light</item>
+        <item name="colorPrimaryInverse">@color/primary</item>
         <item name="colorOutline">@color/outline_dark</item>
-        <item name="colorOutlineVariant">@color/outline_dark</item>
+        <item name="colorOutlineVariant">@color/outline_variant_dark</item>
         <item name="colorOnBackground">@color/text_main_dark</item>
 
         <item name="colorError">@color/error_dark</item>
@@ -32,6 +37,12 @@
         <item name="android:textColorSecondary">@color/text_sec_dark</item>
         <item name="android:fontFamily">@font/app_sans</item>
         <item name="fontFamily">@font/app_sans</item>
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Tel2What.HeadlineSmall</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Tel2What.TitleMedium</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Tel2What.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Tel2What.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Tel2What.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Tel2What.LabelLarge</item>
 
         <item name="materialButtonStyle">@style/Widget.Tel2What.PrimaryButton</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.Tel2What.OutlinedButton</item>

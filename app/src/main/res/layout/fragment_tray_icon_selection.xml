@@ -20,35 +20,25 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <ImageView
-                android:id="@+id/btnBack"
-                style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:layout_gravity="start"
-                android:contentDescription="@string/cd_navigate_back"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorOnSurface" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="@string/tray_title"
-                android:textColor="?attr/colorOnSurface"
-                android:textFontWeight="700"
-                android:textSize="18sp" />
+                <ImageView
+                    android:id="@+id/btnBack"
+                    style="@style/Widget.Tel2What.ToolbarBackButton"
+                    android:contentDescription="@string/cd_navigate_back"
+                    android:src="@drawable/ic_arrow_back"
+                    app:tint="?attr/colorOnSurface" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSkip"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:layout_marginEnd="8dp"
-                android:minHeight="48dp"
-                android:text="@string/action_skip"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textFontWeight="600" />
+                <TextView
+                    style="@style/Widget.Tel2What.ToolbarTitle"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/tray_title" />
 
+            </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -118,6 +108,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
                     android:text="@string/tray_from_pack"
                     android:textColor="?attr/colorOnSurface"
                     android:textFontWeight="700"
@@ -140,7 +131,7 @@
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline"
+        android:background="?attr/colorOutlineVariant"
         app:layout_constraintBottom_toTopOf="@id/bottomActions" />
 
     <LinearLayout
@@ -156,7 +147,7 @@
             style="@style/Widget.Tel2What.PrimaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/action_continue" />
+            android:text="@string/tray_save" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

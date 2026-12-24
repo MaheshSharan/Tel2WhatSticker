@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
@@ -72,10 +73,16 @@ class ManualUploadFragment : Fragment() {
 
         collectWithLifecycle(viewModel.events) { event ->
             when (event) {
-                is ManualUploadEvent.NavigateToSelection -> navigateSafely(
-                    R.id.action_manualUploadFragment_to_stickerSelectionFragment,
-                    Bundle().apply { putString("packName", event.packId) }
-                )
+                is ManualUploadEvent.NavigateToSelection -> {
+                    if (event.skipped > 0) {
+                        val message = resources.getQuantityString(R.plurals.manual_skipped, event.skipped, event.skipped)
+                        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show() // outlives this screen
+                    }
+                    navigateSafely(
+                        R.id.action_manualUploadFragment_to_stickerSelectionFragment,
+                        Bundle().apply { putString("packName", event.packId) }
+                    )
+                }
                 is ManualUploadEvent.ShowMessage ->
                     Snackbar.make(binding.root, getString(event.messageRes, event.arg), Snackbar.LENGTH_LONG).show()
                 is ManualUploadEvent.NotEnoughConverted -> Snackbar.make(

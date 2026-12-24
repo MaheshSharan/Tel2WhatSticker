@@ -21,7 +21,8 @@
             android:id="@+id/imgTrayIcon"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="@string/cd_pack_icon"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no"
             android:padding="8dp"
             android:scaleType="fitCenter"
             tools:src="@android:drawable/ic_menu_gallery" />

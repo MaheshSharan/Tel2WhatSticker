@@ -5,13 +5,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Switch
 import android.widget.Toast
 import androidx.core.net.toUri
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.BuildConfig
 import com.maheshsharan.tel2what.R
@@ -89,17 +94,27 @@ class SettingsFragment : Fragment() {
         renderThemeLabel(prefs.themeMode)
         binding.rowTheme.setOnClickListener { showThemeDialog(prefs) }
 
-        binding.switchPreferUnexported.isChecked = prefs.preferUnexportedSelection
-        binding.switchPreferUnexported.setOnCheckedChangeListener { _, checked ->
-            prefs.preferUnexportedSelection = checked
+        bindSwitchRow(binding.rowPreferUnexported, binding.switchPreferUnexported, prefs.preferUnexportedSelection) {
+            prefs.preferUnexportedSelection = it
         }
-        binding.rowPreferUnexported.setOnClickListener { binding.switchPreferUnexported.toggle() }
+        bindSwitchRow(binding.rowDefaultFirst30, binding.switchDefaultFirst30, prefs.defaultConvertFirst30) {
+            prefs.defaultConvertFirst30 = it
+        }
+    }
 
-        binding.switchDefaultFirst30.isChecked = prefs.defaultConvertFirst30
-        binding.switchDefaultFirst30.setOnCheckedChangeListener { _, checked ->
-            prefs.defaultConvertFirst30 = checked
-        }
-        binding.rowDefaultFirst30.setOnClickListener { binding.switchDefaultFirst30.toggle() }
+    /** The whole row acts as the switch, for touch and for TalkBack. */
+    private fun bindSwitchRow(row: View, switch: MaterialSwitch, checked: Boolean, onChange: (Boolean) -> Unit) {
+        switch.isChecked = checked
+        switch.setOnCheckedChangeListener { _, value -> onChange(value) }
+        row.setOnClickListener { switch.toggle() }
+        ViewCompat.setAccessibilityDelegate(row, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = switch.isChecked
+            }
+        })
     }
 
     private fun renderThemeLabel(mode: Int) {

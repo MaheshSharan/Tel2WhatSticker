@@ -29,6 +29,9 @@
             android:id="@+id/action_homeFragment_to_telegramImportFragment"
             app:destination="@id/telegramImportFragment" />
         <action
+            android:id="@+id/action_homeFragment_to_downloadConversionFragment"
+            app:destination="@id/downloadConversionFragment" />
+        <action
             android:id="@+id/action_homeFragment_to_manualUploadFragment"
             app:destination="@id/manualUploadFragment" />
         <action

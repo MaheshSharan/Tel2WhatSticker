@@ -20,35 +20,36 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <ImageView
-                android:id="@+id/btnBack"
-                style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:layout_gravity="start"
-                android:contentDescription="@string/cd_navigate_back"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorOnSurface" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="@string/manual_title"
-                android:textColor="?attr/colorOnSurface"
-                android:textFontWeight="700"
-                android:textSize="18sp" />
+                <ImageView
+                    android:id="@+id/btnBack"
+                    style="@style/Widget.Tel2What.ToolbarBackButton"
+                    android:contentDescription="@string/cd_navigate_back"
+                    android:src="@drawable/ic_arrow_back"
+                    app:tint="?attr/colorOnSurface" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnClear"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:layout_marginEnd="8dp"
-                android:minHeight="48dp"
-                android:text="@string/action_clear"
-                android:textColor="?attr/colorPrimary"
-                android:textFontWeight="600" />
+                <TextView
+                    style="@style/Widget.Tel2What.ToolbarTitle"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/manual_title" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClear"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:minHeight="48dp"
+                    android:text="@string/action_clear"
+                    android:textColor="?attr/colorPrimary"
+                    android:textFontWeight="600" />
+
+            </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -128,6 +129,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:accessibilityHeading="true"
                 android:text="@string/manual_selected"
                 android:textColor="?attr/colorOnSurface"
                 android:textFontWeight="700"
@@ -161,7 +163,7 @@
             android:paddingBottom="12dp"
             android:visibility="gone"
             app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-            app:spanCount="3"
+            app:spanCount="@integer/sticker_columns"
             tools:listitem="@layout/item_manual_upload"
             tools:visibility="visible" />
 
@@ -171,7 +173,7 @@
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline"
+        android:background="?attr/colorOutlineVariant"
         app:layout_constraintBottom_toTopOf="@id/bottomActionLayout" />
 
     <LinearLayout

@@ -43,6 +43,8 @@ class TrayIconAdapter(
             binding.cardTrayIcon.strokeColor =
                 if (row.isSelected) MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary) else Color.TRANSPARENT
             binding.root.isSelected = row.isSelected
+            binding.root.contentDescription =
+                binding.root.context.getString(R.string.cd_sticker_emoji, bindingAdapterPosition + 1, row.entity.emojis)
             binding.root.stateDescription = binding.root.context.getString(
                 if (row.isSelected) R.string.state_selected else R.string.state_not_selected
             )

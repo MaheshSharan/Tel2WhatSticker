@@ -7,6 +7,8 @@ import com.maheshsharan.tel2what.service.ConversionManager
 import kotlinx.coroutines.flow.StateFlow
 
 data class ConversionProgress(
+    val packName: String = "",
+    val packTitle: String = "",
     val overallCompleted: Int = 0,
     val overallTotal: Int = 0,
     val batchCompleted: Int = 0,
@@ -23,6 +25,8 @@ data class ConversionProgress(
     val isStopped: Boolean = false
 ) {
     val isError: Boolean get() = errorRes != null
+    val hasNextBatch: Boolean get() = isBatchFinished && !isAllFinished && !isError && !isStopped
+    val isRunning: Boolean get() = packName.isNotEmpty() && !isBatchFinished && !isError
 }
 
 /** Screen-facing view of the app-scoped [ConversionManager]; the work outlives this ViewModel. */
