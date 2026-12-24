@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export: pack names, authors and icons are kept when you go back to change the selection, scroll the list or leave the screen, and "Added" is saved even if Android closes the app while WhatsApp is open.
 - Import: the found pack stays on screen after rotation.
 - A second custom tray icon now shows in the preview.
+- The Stop button keeps its shape while it says "Stopping…".
 - Stickers failing when a large pack hit the proxy's rate limit: the app now waits and retries, and the per-device limit fits two full 120-sticker packs a minute.
 
 ## [1.2.0] - 2026-12-11
