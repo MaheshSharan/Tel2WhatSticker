@@ -5,10 +5,10 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
 import com.maheshsharan.tel2what.databinding.ItemRecentPackBinding
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 class RecentPacksAdapter(
@@ -26,7 +26,7 @@ class RecentPacksAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
-        Glide.with(holder.itemView).clear(holder.binding.imgTrayIcon)
+        holder.binding.imgTrayIcon.clearImage()
     }
 
     class ViewHolder(val binding: ItemRecentPackBinding) : RecyclerView.ViewHolder(binding.root) {

@@ -64,7 +64,7 @@ class TelegramBotApi(
         client.newCall(req1).await().use { res1 ->
             if (res1.code != 401) return handle(res1)
         }
-        val req2 = auth.refreshCertAndSignedGet(path)
+        val req2 = auth.refreshCertAndSignedGet(path, req1)
         client.newCall(req2).await().use { res2 ->
             return handle(res2)
         }

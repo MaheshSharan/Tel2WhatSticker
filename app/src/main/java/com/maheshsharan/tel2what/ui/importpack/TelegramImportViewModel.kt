@@ -76,9 +76,10 @@ class TelegramImportViewModel(
         }
     }
 
-    /** Called when the link text changes: the shown pack no longer matches the input. */
-    fun reset() {
-        if (_state.value is ImportState.Loading) return
+    /** Clears the shown pack once the link names another one. Rotation re-sets the same text, which keeps it. */
+    fun onInputChanged(input: String) {
+        val packName = TelegramLink.packName(input)
+        if (_state.value is ImportState.Loading || (packName != null && packName == lastPackName)) return
         job?.cancel()
         lastPackName = null
         _state.value = ImportState.Idle

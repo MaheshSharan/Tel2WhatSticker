@@ -34,6 +34,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags("-std=c++17 -O3")
+                arguments("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON") // 16 KB memory pages (Android 15+)
                 // Only build minimal modern architectures to restrict APK bloat
                 abiFilters.add("arm64-v8a")
                 abiFilters.add("armeabi-v7a")

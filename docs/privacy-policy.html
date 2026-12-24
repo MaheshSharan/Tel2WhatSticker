@@ -44,52 +44,50 @@
 <body>
     <div class="container">
         <h1>Privacy Policy</h1>
-        <p class="date">Last updated: February 26, 2025</p>
+        <p class="date">Last updated: December 24, 2026</p>
 
         <div class="highlight">
-            <strong>TL;DR:</strong> We don't collect, store, or transmit any of your personal data. Everything happens on your device.
+            <strong>In short:</strong> No accounts, ads, analytics or tracking. Your photos and converted stickers stay on your phone. To fetch a Telegram pack, the app sends the pack name through our proxy server, which sees your IP address and a random app key. The proxy keeps no history of the packs you import.
         </div>
 
-        <h2>1. Information We Don't Collect</h2>
-        <p>Tel2What is designed with privacy as a core principle. We do not collect, store, or transmit:</p>
+        <h2>1. What Stays on Your Device</h2>
         <ul>
-            <li>Personal information (name, email, phone number)</li>
-            <li>Device information or identifiers</li>
-            <li>Usage analytics or statistics</li>
-            <li>Crash reports or diagnostics</li>
-            <li>Location data</li>
-            <li>Sticker content or metadata</li>
+            <li>Photos, images and GIFs you choose. They are converted on your phone and never uploaded.</li>
+            <li>Converted stickers, pack names, author names, tray icons and settings.</li>
         </ul>
+        <p>The app excludes this data from Android backups. Deleting a pack removes its files, and uninstalling the app removes everything.</p>
 
-        <h2>2. How the App Works</h2>
-        <p>Tel2What operates entirely offline after the initial sticker download:</p>
+        <h2>2. What Is Sent When You Import a Telegram Pack</h2>
+        <p>The app does not contact Telegram directly. Requests go through our proxy, which runs on Cloudflare Workers. Its code runs in Western Europe, close to Telegram's servers. The proxy receives:</p>
         <ul>
-            <li><strong>Sticker Download:</strong> When you import a Telegram sticker pack, the app downloads stickers directly from Telegram's servers to your device.</li>
-            <li><strong>Local Processing:</strong> All conversion, optimization, and processing happens locally on your device.</li>
-            <li><strong>No Cloud Storage:</strong> Converted stickers are stored only on your device.</li>
-            <li><strong>No Tracking:</strong> We don't use any analytics, tracking, or advertising SDKs.</li>
+            <li>The pack name, and Telegram's file IDs for its stickers.</li>
+            <li>Your IP address, as with any internet request.</li>
+            <li>A public key and certificate created for this installation. They prove that a request comes from the app. They contain a random ID, not your name, phone number, advertising ID or hardware ID. Clearing the app's data or uninstalling the app deletes the key.</li>
         </ul>
+        <p>The proxy uses the IP address and random ID to limit how many requests can be made per minute. When the app registers its key, which happens about once a week while you use it, a one-time code is stored briefly to block repeated requests. Our code does not log or store your IP address, the packs you import or the stickers themselves.</p>
+        <p>The proxy asks Telegram for the pack, so Telegram sees the proxy and not your IP address.</p>
 
-        <h2>3. Third-Party Services</h2>
-        <p>The app interacts with the following third-party services:</p>
+        <h2>3. Other Services</h2>
         <ul>
-            <li><strong>Telegram Bot API:</strong> Used to fetch sticker pack metadata and download stickers. This is a read-only operation and no personal data is sent.</li>
-            <li><strong>WhatsApp:</strong> When you export stickers, the app uses WhatsApp's official sticker API to add them to your WhatsApp account. This happens locally on your device.</li>
+            <li><strong>Cloudflare</strong> hosts the proxy and handles its network traffic under the <a href="https://www.cloudflare.com/privacypolicy/" style="color: #34C17B;">Cloudflare Privacy Policy</a>.</li>
+            <li><strong>GitHub</strong> hosts app updates. The app checks for a new version when it opens (at most every six hours) and when you tap the check in Settings. GitHub receives your IP address and the app version under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" style="color: #34C17B;">GitHub Privacy Statement</a>.</li>
+            <li><strong>WhatsApp</strong> receives a pack only when you add it. This happens on your phone.</li>
         </ul>
 
         <h2>4. Permissions</h2>
-        <p>The app requests the following permissions:</p>
         <ul>
-            <li><strong>Internet:</strong> Required to download stickers from Telegram.</li>
-            <li><strong>Storage:</strong> Required to save converted stickers on your device.</li>
+            <li><strong>Internet and network state:</strong> to fetch packs and app updates.</li>
+            <li><strong>Notifications:</strong> to show conversion progress. Optional.</li>
+            <li><strong>Foreground service:</strong> to keep converting when you leave the app.</li>
+            <li><strong>Install packages:</strong> to install an app update after you confirm it.</li>
         </ul>
-        <p>These permissions are used solely for core functionality and not for data collection.</p>
+        <p>The app has no storage permission. Images are chosen in Android's own photo picker, which shares only the ones you pick.</p>
 
-        <h2>5. Data Security</h2>
-        <p>Since we don't collect or transmit your data, there's no risk of data breaches or unauthorized access to your information through our app.</p>
+        <h2>5. Security</h2>
+        <p>All connections are encrypted. Requests are signed with a key kept in Android's secure key storage, and updates are checked against the app's signing certificate before they can be installed.</p>
 
         <h2>6. Children's Privacy</h2>
-        <p>Tel2What does not collect any information from anyone, including children under 13.</p>
+        <p>The app does not ask anyone, including children, for personal information.</p>
 
         <h2>7. Open Source</h2>
         <p>Tel2What is open source. You can review the source code at <a href="https://github.com/MaheshSharan/Tel2WhatSticker" style="color: #34C17B;">github.com/MaheshSharan/Tel2WhatSticker</a> to verify our privacy claims.</p>

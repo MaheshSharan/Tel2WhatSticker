@@ -233,7 +233,7 @@
     <string name="onboarding_title_1">Import in seconds</string>
     <string name="onboarding_body_1">Paste any Telegram sticker pack link, or share it to Tel2What straight from Telegram.</string>
     <string name="onboarding_title_2">Private by design</string>
-    <string name="onboarding_body_2">Stickers are downloaded once and converted on your phone. Nothing is uploaded.</string>
+    <string name="onboarding_body_2">Stickers are converted on your phone. Your photos are never uploaded.</string>
     <string name="onboarding_title_3">Ready for WhatsApp</string>
     <string name="onboarding_body_3">Pick your stickers, split large packs into WhatsApp batches, and add them in one tap.</string>
     <string name="error_pack_not_found">Pack not found. Check the link and make sure the pack is public.</string>

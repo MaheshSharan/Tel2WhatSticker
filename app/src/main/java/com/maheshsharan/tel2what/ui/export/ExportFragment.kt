@@ -73,6 +73,7 @@ class ExportFragment : Fragment() {
         binding.errorBanner.btnErrorRetry.visibility = View.GONE
 
         adapter = ExportBatchAdapter(
+            draftOf = { viewModel.draft(it) },
             onTrayClick = { openTrayPicker(it) },
             onNameChanged = { batchId, name -> viewModel.updateDraftName(batchId, name) },
             onAuthorChanged = { batchId, author -> viewModel.updateDraftAuthor(batchId, author) },
@@ -100,14 +101,16 @@ class ExportFragment : Fragment() {
         binding.txtHubSubtitle.text = resources.getQuantityString(R.plurals.export_hub_subtitle, count, count)
     }
 
+    override fun onStop() {
+        if (::viewModel.isInitialized) viewModel.saveDrafts() // every way out: Back, Done, the icon picker, WhatsApp or the app switcher
+        super.onStop()
+    }
+
     private fun openTrayPicker(batchId: String) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.persistDrafts()
-            navigateSafely(
-                R.id.action_exportFragment_to_trayIconSelectionFragment,
-                Bundle().apply { putString("packName", batchId) }
-            )
-        }
+        navigateSafely(
+            R.id.action_exportFragment_to_trayIconSelectionFragment,
+            Bundle().apply { putString("packName", batchId) }
+        )
     }
 
     private fun exportBatch(batchId: String) {

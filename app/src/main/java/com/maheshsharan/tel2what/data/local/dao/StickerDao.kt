@@ -27,9 +27,6 @@ interface StickerDao {
         }
     }
 
-    @Query("UPDATE sticker_packs SET sizeBytes = :sizeBytes WHERE identifier = :packId")
-    suspend fun updatePackSize(packId: String, sizeBytes: Long)
-
     @Query("SELECT COUNT(*) FROM stickers WHERE packId = :packId AND status = 'READY'")
     suspend fun getReadyStickerCount(packId: String): Int
 
@@ -110,8 +107,24 @@ interface StickerDao {
     @Query("DELETE FROM sticker_packs WHERE identifier = :packId OR parentPackId = :packId")
     suspend fun deletePack(packId: String)
 
-    @Query("DELETE FROM sticker_packs WHERE parentPackId = :parentPackId AND isExported = 0")
-    suspend fun deleteUnexportedChildPacks(parentPackId: String)
+    // Column updates, so a screen holding an older copy of the row can't undo other changes.
+    @Query("UPDATE sticker_packs SET name = :name, publisher = :publisher WHERE identifier = :packId")
+    suspend fun updatePackInfo(packId: String, name: String, publisher: String)
+
+    @Query("UPDATE sticker_packs SET isExported = 1 WHERE identifier = :packId")
+    suspend fun markPackExported(packId: String)
+
+    /** Swaps the not-yet-added batches [previousIds] for [batches] (pack to its sticker ids) in one step. */
+    @Transaction
+    suspend fun replaceExportBatches(previousIds: List<String>, batches: List<Pair<StickerPackEntity, List<Long>>>) {
+        val keptIds = batches.map { it.first.identifier }.toSet()
+        previousIds.forEach { clearExportPackForBatch(it) }
+        previousIds.filter { it !in keptIds }.forEach { deletePack(it) }
+        batches.forEach { (pack, stickerIds) ->
+            upsertPack(pack)
+            assignExportPack(pack.identifier, stickerIds)
+        }
+    }
 
     @Query("DELETE FROM stickers WHERE id IN (:ids)")
     suspend fun deleteStickers(ids: List<Long>)

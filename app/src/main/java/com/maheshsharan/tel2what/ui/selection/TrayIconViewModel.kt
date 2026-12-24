@@ -81,8 +81,11 @@ class TrayIconViewModel(
 
     fun useCustomImage(uri: Uri) {
         viewModelScope.launch {
-            val out = File(appContext.cacheDir, "tray_custom_$packId.webp")
+            // A new name every time: the preview ignores a second pick that has the same path.
+            val prefix = "tray_custom_$packId"
+            val out = File(appContext.cacheDir, "${prefix}_${System.currentTimeMillis()}.webp")
             val ok = withContext(Dispatchers.IO) {
+                appContext.cacheDir.listFiles { _, name -> name.startsWith(prefix) }?.forEach { it.delete() }
                 val temp = File.createTempFile("tray", null, appContext.cacheDir)
                 try {
                     appContext.contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { input.copyTo(it) } }

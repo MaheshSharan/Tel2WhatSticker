@@ -6,10 +6,10 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.ItemStoragePackBinding
 import com.maheshsharan.tel2what.ui.common.formatFileSize
+import com.maheshsharan.tel2what.ui.common.clearImage
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 
 class StorageAdapter(
@@ -31,7 +31,7 @@ class StorageAdapter(
 
     override fun onViewRecycled(holder: StorageViewHolder) {
         super.onViewRecycled(holder)
-        Glide.with(holder.itemView).clear(holder.binding.imgTrayPreview)
+        holder.binding.imgTrayPreview.clearImage()
     }
 
     class StorageViewHolder(val binding: ItemStoragePackBinding) : RecyclerView.ViewHolder(binding.root) {
