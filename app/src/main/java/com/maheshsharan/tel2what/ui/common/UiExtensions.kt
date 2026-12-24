@@ -1,25 +1,35 @@
 package com.maheshsharan.tel2what.ui.common
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.graphics.Typeface
 import android.os.Bundle
+import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.annotation.IdRes
+import androidx.annotation.RawRes
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.children
 import androidx.fragment.app.Fragment
-import androidx.navigation.fragment.findNavController
-import com.bumptech.glide.Glide
-import com.bumptech.glide.signature.ObjectKey
-import java.io.File
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
+import com.airbnb.lottie.LottieAnimationView
+import com.airbnb.lottie.LottieDrawable
+import com.bumptech.glide.Glide
+import com.bumptech.glide.signature.ObjectKey
+import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.Tel2WhatApplication
+import com.maheshsharan.tel2what.databinding.ViewStateEmptyBinding
 import com.maheshsharan.tel2what.di.AppContainer
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 fun Fragment.requireAppContainer(): AppContainer {
     return (requireContext().applicationContext as Tel2WhatApplication).container
@@ -95,4 +105,31 @@ fun formatFileSize(bytes: Long): String {
         bytes < 1024L * 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
         else -> String.format(Locale.US, "%.2f MB", bytes / (1024.0 * 1024.0))
     }
+}
+
+/**
+ * Loops one of the duck animations. With [idleFrom], the frames before it play once as an intro.
+ * Lottie shows the last frame instead when the user has turned system animations off.
+ */
+fun LottieAnimationView.showDuck(@RawRes art: Int, idleFrom: Int = 0) {
+    if (tag == art) return
+    tag = art
+    // The chat bubble and the link in the artwork are real text.
+    ResourcesCompat.getFont(context, R.font.app_sans)?.let { setFontMap(mapOf("Manrope" to Typeface.create(it, 700, false))) }
+    setAnimation(art)
+    repeatCount = LottieDrawable.INFINITE
+    if (idleFrom > 0) {
+        addAnimatorListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationRepeat(animation: Animator) = setMinFrame(idleFrom)
+        })
+    }
+    playAnimation()
+}
+
+/** Swaps the small icon of an empty state for the duck when there is room for it. */
+fun ViewStateEmptyBinding.showDuck() {
+    if (root.resources.configuration.screenHeightDp < 480) return
+    imgEmptyIcon.visibility = View.GONE
+    animEmpty.visibility = View.VISIBLE
+    animEmpty.showDuck(R.raw.duck_empty)
 }

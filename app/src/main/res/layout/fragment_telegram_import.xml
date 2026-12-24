@@ -122,6 +122,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp" />
 
+            <com.airbnb.lottie.LottieAnimationView
+                android:id="@+id/animOffline"
+                android:layout_width="196dp"
+                android:layout_height="169dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="16dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardPreviewSkeleton"
                 style="@style/Widget.Tel2What.Card"

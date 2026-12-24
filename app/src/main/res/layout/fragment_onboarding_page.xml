@@ -11,56 +11,59 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="28dp"
-        android:paddingVertical="16dp">
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
 
-        <ImageView
-            android:id="@+id/imgIllustration"
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardStage"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="24dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="@string/cd_onboarding_illustration"
-            android:scaleType="fitCenter"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginBottom="22dp"
+            app:cardCornerRadius="28dp"
+            app:cardElevation="0dp"
             app:layout_constraintBottom_toTopOf="@id/txtTitle"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHeight_min="180dp"
+            app:layout_constraintHeight_min="260dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_percent="0.78"
-            tools:src="@drawable/onboarding1" />
+            app:strokeWidth="0dp"
+            tools:cardBackgroundColor="@color/duck_stage_import">
+
+            <com.airbnb.lottie.LottieAnimationView
+                android:id="@+id/animArt"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                app:lottie_clipToCompositionBounds="false"
+                tools:lottie_rawRes="@raw/duck_fly" />
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/txtTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="8dp"
             android:accessibilityHeading="true"
-            android:gravity="center"
-            android:letterSpacing="-0.02"
+            android:letterSpacing="-0.03"
+            android:paddingHorizontal="28dp"
             android:textColor="?attr/colorOnSurface"
             android:textFontWeight="700"
-            android:textSize="26sp"
+            android:textSize="30sp"
             app:layout_constraintBottom_toTopOf="@id/txtDescription"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            tools:text="Import in seconds" />
+            tools:text="@string/onboarding_title_1" />
 
         <TextView
             android:id="@+id/txtDescription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:gravity="center"
             android:lineHeight="23sp"
+            android:minLines="2"
+            android:paddingHorizontal="28dp"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textFontWeight="400"
             android:textSize="15sp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            tools:text="Paste any Telegram sticker pack link, or share it straight from Telegram." />
+            tools:text="@string/onboarding_body_1" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

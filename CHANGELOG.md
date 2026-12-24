@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A duck mascot**, drawn for this app and animated with the Lottie library it already uses. He has his own outfit, face and pose on each screen: a pilot, a bouncer and a chat sticker in the redesigned onboarding, leaning on or waving from the import card on Home, running along the progress bar while a pack converts, sitting in an empty box when there are no packs, unplugged when offline, and celebrating when a pack is added. He stays still when system animations are off.
+
 ### Changed
 - **Faster conversion**: a cheap low-quality probe predicts which quality step fits 500 KB instead of re-encoding every step, sharp YUV is off, still images try quality 100 first, and devices with 8 cores and 6 GB+ RAM convert 4 animated stickers at once (was 2).
 - **Faster downloads**: 12 parallel downloads (was 6) that no longer wait for conversion, and the proxy Worker now runs next to Telegram's API in Amsterdam.

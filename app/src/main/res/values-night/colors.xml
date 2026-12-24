@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#0B141A</color>
+    <color name="duck_sky">#0E3A2A</color>
+    <color name="duck_track">#1C5B43</color>
 </resources>
