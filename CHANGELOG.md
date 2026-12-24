@@ -36,20 +36,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.2.0] - 2026-12-11
 
 ### Added
-- **ECDSA Proxy & Parallel Pipeline**: Routed Telegram fetches through an ECDSA-authenticated Cloudflare Worker proxy (removing bot tokens from the APK), upgraded conversion to a 6-downloader / 4-converter pipeline with live download speed, and added **Convert all** / **First 30** choices for large packs.
-- **Multi-Batch WhatsApp Export**: Removed the 30-sticker selection cap and automatically split larger selections into valid `3–30` sticker child packs via Export Hub with per-batch names, authors, custom tray icons, and `Added ✓` badges.
-- **In-App Updater**: Checks GitHub Releases automatically on launch and manually in **Settings**, displays release notes, requires install permission before downloading, and verifies SHA-256 digest and signing certificate before installing.
-- **Settings Preferences**: Added Default pack author prefill, Appearance (`Follow system` / `Light` / `Dark`), Auto-pick unexported stickers, and Prioritize first 30 preferences.
-- **Format & UI Upgrades**: Transparent video WebM support (`WebmDemuxer` + native `YuvConverter`), GIF and animated WebP manual upload via Android Photo Picker, share-to-import links, redesigned **My Packs** cards, and WhatsApp-inspired dark surfaces with outlined/filled bottom navigation tabs.
+- **Telegram proxy**: packs are fetched through a Cloudflare Worker, so the bot token is no longer in the APK.
+- **Large packs**: choose more than 30 stickers and they are split into WhatsApp packs of 3 to 30, each with its own name, author and icon.
+- **Convert all** or **First 30** for large packs, with live download speed.
+- **In-app updates** from GitHub Releases, checked against the file's hash and the app's signature.
+- **Settings**: default author, light or dark theme, auto-pick stickers not yet exported, and first 30 as the main choice.
+- **More formats**: transparent WebM stickers, plus your own GIFs and animated WebPs through Android's photo picker.
+- Share a `t.me/addstickers` link straight to the app.
+- New **My Packs** cards and a darker theme.
 
 ### Changed
-- Animated stickers encode at `20 fps` via a quality-first ladder (`82 → 25`, `method = 2` with `method = 4` fallback), trim `> 10 s` instead of speeding up, and preserve 1× frame durations; static stickers try lossless WebP before lossy binary search (`≤ 100 KB`).
-- Camera photos decode EXIF-upright at sticker size; exports bump `image_data_version`; updated to Target SDK 36 (Android 16), edge-to-edge layout, predictive back, R8 shrinking, and Detekt static checks.
+- Animated stickers start at 20 fps and best quality, and step down only to fit 500 KB. Long animations are cut at about 10 seconds instead of sped up.
+- Still stickers try lossless WebP first.
+- Camera photos are turned upright.
+- Targets Android 16, with edge-to-edge screens and predictive back.
 
 ### Fixed
-- Native RGBA un-premultiplication darkening soft sticker edges and TGS loop end-frame stutter.
-- Soft-keyboard inset double-padding hiding Settings inputs while typing.
-- Stop/resume conversion races, duplicate sticker/pack rows, cache clear touching active downloads, lost navigation events, and double-tap crashes.
+- Dark edges on soft sticker outlines, and a stutter at the end of TGS loops.
+- The keyboard hiding inputs in Settings.
+- Stop and resume problems, duplicate rows, clearing the cache during a download, and crashes on double taps.
 
 ## [1.1.4] - 2026-07-19
 
@@ -91,9 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Security: Removed exposed bot token from source code
 - Build: Added ProGuard rules to prevent JNI/Room obfuscation
 
-## [Unreleased]
-
-## [1.1.2] - 2024-12-XX
+## [1.1.2] - 2026-02-27
 
 ### Added
 - Performance improvements for sticker conversion
@@ -107,12 +110,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Splash screen version display now uses BuildConfig dynamically
 - Various bug fixes and stability improvements
 
-## [1.1.1] - 2024-XX-XX
+## [1.1.1]
 
 ### Fixed
 - Minor bug fixes and performance optimizations
 
-## [1.1.0] - 2024-XX-XX
+## [1.1.0] - 2026-02-26
 
 ### Added
 - Initial public release
@@ -129,7 +132,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom YUV to RGB color space conversion
 - Adaptive compression loop to meet WhatsApp's 500KB limit
 
-[Unreleased]: https://github.com/MaheshSharan/Tel2WhatSticker/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/MaheshSharan/Tel2WhatSticker/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.2.1
+[1.2.0]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.2.0
+[1.1.4]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.4
+[1.1.3]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.3
 [1.1.2]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.2
-[1.1.1]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.1
 [1.1.0]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.0

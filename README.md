@@ -1,81 +1,51 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Tel2What Logo" width="120"/>
+  <img src="assets/header.png" alt="Tel2What: Telegram sticker packs, ready for WhatsApp" width="100%"/>
 </p>
 
-<h1 align="center">Tel2What - Telegram to WhatsApp Sticker Converter</h1>
+<p align="center">An Android app that turns Telegram sticker packs and your own images into WhatsApp stickers.</p>
 
-<p align="center">Convert Telegram sticker packs and your own images into WhatsApp stickers. Fast, private, on-device conversion.</p>
-
----
+<p align="center">
+  <a href="https://github.com/MaheshSharan/Tel2WhatSticker/releases/latest"><b>Download the APK</b></a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://maheshsharan.github.io/Tel2WhatSticker/privacy-policy.html">Privacy policy</a>
+</p>
 
 ## Key Features
 
-- **Telegram Import**: Paste or share a `t.me/addstickers` link; convert all stickers or the first 30, stop/resume anytime, and monitor live download speed
-- **Animated & Video Support**: Converts TGS (Lottie), WebM (preserving alpha transparency via custom demuxing + YUV conversion), GIF, and animated WebP at normal 1x speed
-- **Native Performance**: Parallel download and conversion pipeline powered by a native `libwebp` JNI bridge
-- **Multi-Batch WhatsApp Export**: Packs over 30 stickers automatically split into valid 3-30 sticker batches with per-batch Pack Name, Author, custom Tray Icon, and independent export tracking
-- **Manual Upload**: Turn your own photos, PNGs, WebPs, or GIFs into WhatsApp packs using the system Photo Picker (no storage permission required)
-- **My Packs & Preferences**: Manage converted packs and cache storage, set a default pack author, switch theme appearance (`Follow system` / `Light` / `Dark`), and customize batching behavior
-- **WhatsApp Ready**: Validates dimensions (`512x512` / `96x96`), file sizes, frame pacing, and ContentProvider rules before export
-- **Privacy & Security**: No ads, analytics, or tracking; sticker conversion runs on-device, and the Telegram bot token stays off the APK behind an ECDSA-authenticated proxy
+| Feature | What it does |
+|---|---|
+| **Import** | Paste or share a `t.me/addstickers` link, then convert the whole pack or the first 30 |
+| **Formats** | Still, animated (TGS) and video (WebM) stickers, plus your own photos, PNG, WebP and GIF |
+| **Speed** | 12 downloads and up to 4 conversions at once; 34 animated stickers took 19 seconds on our test phone |
+| **Large packs** | Split into WhatsApp packs of 3 to 30, each with its own name, author and icon |
+| **Control** | Stop, resume and retry; conversion continues in the background |
+| **Privacy** | No ads, accounts or tracking; your images are converted on the phone and never uploaded |
+| **Updates** | Checks GitHub Releases and verifies the signature before installing |
 
 ## Quick Start
 
-1. Download the latest APK from [Releases](https://github.com/MaheshSharan/Tel2WhatSticker/releases)
-2. Install on Android 11+ (API 30)
-3. Paste or share a Telegram sticker pack link (or pick local images)
-4. Select stickers, customize batch details in Export Hub, and tap **Add to WhatsApp**
+1. Install the [latest APK](https://github.com/MaheshSharan/Tel2WhatSticker/releases/latest) on Android 11 or later.
+2. Paste a Telegram sticker pack link, or pick your own images.
+3. Choose stickers and tap **Add to WhatsApp**.
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><b>Splash</b></td>
-    <td align="center"><b>Onboarding</b></td>
-    <td align="center"><b>Home</b></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/splash.jpg" width="250"/></td>
-    <td><img src="screenshots/onboarding1.jpg" width="250"/></td>
-    <td><img src="screenshots/home.jpg" width="250"/></td>
-  </tr>
-</table>
+| Intro | Home | Import |
+|:---:|:---:|:---:|
+| <img src="screenshots/onboarding.jpg" alt="Intro screen with the duck on a paper plane" width="250"/> | <img src="screenshots/home.jpg" alt="Home screen" width="250"/> | <img src="screenshots/import.jpg" alt="Import screen" width="250"/> |
+| **Convert** | **Add to WhatsApp** | **Create from images** |
+| <img src="screenshots/conversion.jpg" alt="Conversion screen, stickers blurred" width="250"/> | <img src="screenshots/export.jpg" alt="Export screen after a pack was added" width="250"/> | <img src="screenshots/manual.jpg" alt="Create from images screen" width="250"/> |
 
-<table>
-  <tr>
-    <td align="center"><b>Import</b></td>
-    <td align="center"><b>Conversion</b></td>
-    <td align="center"><b>Selection</b></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/import.jpg" width="250"/></td>
-    <td><img src="screenshots/conversion.jpg" width="250"/></td>
-    <td><img src="screenshots/selection.jpg" width="250"/></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><b>Tray Icon</b></td>
-    <td align="center"><b>Export</b></td>
-    <td align="center"><b>Manual Upload</b></td>
-  </tr>
-  <tr>
-    <td><img src="screenshots/tray.jpg" width="250"/></td>
-    <td><img src="screenshots/export.jpg" width="250"/></td>
-    <td><img src="screenshots/manual.jpg" width="250"/></td>
-  </tr>
-</table>
+<p align="center"><sub>Stickers are blurred in these screenshots.</sub></p>
 
 ## For Developers
 
-### Prerequisites
-- Android Studio (with JDK 17)
-- Android SDK 36 (`compileSdk = 36`, `targetSdk = 36`, `minSdk = 30`)
-- Android NDK & CMake `3.22.1` (for the `libwebp` native bridge)
-- Node.js 20+ & Wrangler CLI (optional, only needed to self-host the proxy in [`worker/`](worker/))
-
-### Build the Android App
+| Needed | Version |
+|---|---|
+| JDK | 17 |
+| Android SDK | 36 (minimum supported: 30) |
+| NDK and CMake | CMake 3.22.1, for the `libwebp` bridge |
+| Node.js | 22.18 or later, only to host your own proxy |
 
 ```bash
 git clone https://github.com/MaheshSharan/Tel2WhatSticker.git
@@ -83,50 +53,34 @@ cd Tel2WhatSticker
 ./gradlew detekt lintDebug testDebugUnitTest assembleDebug
 ```
 
-- **No bot token in the APK**: `TELEGRAM_BOT_TOKEN` is no longer configured in `local.properties`. By default, `PROXY_BASE_URL` points to the hosted proxy (`https://tel2what-proxy.maheworks.workers.dev`).
-- **Optional overrides (`local.properties`)**: Copy [local.properties.example](local.properties.example) to `local.properties` (gitignored) to override `PROXY_BASE_URL` or configure release keystore credentials (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) for `./gradlew assembleRelease`.
+On Linux and macOS, run `chmod +x gradlew` first.
 
-### Self-Hosting the Proxy (`worker/`)
+No bot token is needed. To change the defaults, copy [local.properties.example](local.properties.example) to `local.properties`:
 
-Telegram metadata and sticker file fetches are routed through a Cloudflare Worker proxy so bot credentials never ship inside client APKs:
-- On first use, [`ProxyAuthManager`](app/src/main/java/com/maheshsharan/tel2what/data/network/ProxyAuthManager.kt) generates an Android Keystore ECDSA P-256 key, registers with the Worker, and receives a short-lived signed device certificate.
-- Every proxy request carries ECDSA request signatures, timestamps, and single-use nonces checked against Cloudflare Rate Limiting and the [`NonceGuard`](worker/src/nonceGuard.ts) Durable Object.
+| Setting | Purpose |
+|---|---|
+| `PROXY_BASE_URL` | Use your own proxy instead of the hosted one |
+| `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | Sign `./gradlew assembleRelease` |
 
-To deploy your own Worker instance:
+### Host your own proxy
 
-1. Install dependencies:
+Telegram requests go through a Cloudflare Worker in [`worker/`](worker/), so the bot token never ships in the APK. Each install signs its requests with its own key, and the Worker limits how many it can make.
+
+1. Set the secrets and deploy:
    ```bash
    cd worker
    npm install
-   ```
-2. Replace the app registration ECDSA P-256 public key (`APP_REG_PUB_SPKI` in [worker/wrangler.toml](worker/wrangler.toml)) and matching registration key in [auth_key.h](app/src/main/cpp/auth_key.h) if binding requests to your own APK builds.
-3. Configure Worker secrets via Wrangler:
-   ```bash
    npx wrangler secret put TELEGRAM_BOT_TOKEN
    npx wrangler secret put SERVER_CERT_SECRET
-   ```
-4. Test and deploy:
-   ```bash
    npm test
    npx wrangler deploy
    ```
-5. Point your local Android build to your Worker in `local.properties`:
-   ```properties
-   PROXY_BASE_URL=https://your-worker.your-subdomain.workers.dev
-   ```
+2. Set `PROXY_BASE_URL` in `local.properties` to your Worker's address.
+3. Optional: to stop accepting the official app, make your own P-256 key pair. Put the public key in `APP_REG_PUB_SPKI` ([wrangler.toml](worker/wrangler.toml)) and the private key in [auth_key.h](app/src/main/cpp/auth_key.h), encoded the way that file decodes it. Then deploy and build again.
 
-Technical docs: [Animated Sticker Pipeline](assets/docs/animated_pipe.md)
+## More
 
-## Contributing
+- [How conversion works](assets/docs/animated_pipe.md): formats, limits and quality steps
+- [Contributing](CONTRIBUTING.md): setup, code layout and pull requests
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-## License
-
-MIT License
-
-## Acknowledgments
-
-- [libwebp](https://developers.google.com/speed/webp) - Google's WebP library
-- [Lottie Android](https://github.com/airbnb/lottie-android) - Airbnb's animation library
-- [WhatsApp Stickers](https://github.com/WhatsApp/stickers) - Official sticker implementation reference
+MIT License. Built with [libwebp](https://developers.google.com/speed/webp) and [Lottie](https://github.com/airbnb/lottie-android), following WhatsApp's [sticker sample](https://github.com/WhatsApp/stickers).
