@@ -13,6 +13,8 @@ data class ConversionProgress(
     val batchTotal: Int = 0,
     val readyCount: Int = 0,
     val downloadBytesPerSec: Long = 0L,
+    /** Every download of this batch has ended; only conversion is left. */
+    val downloadsFinished: Boolean = false,
     val etaSeconds: Long? = null,
     val isBatchFinished: Boolean = false,
     val isAllFinished: Boolean = false,

@@ -5,6 +5,16 @@ All notable changes to Tel2What - Telegram to WhatsApp Sticker Converter will be
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **Faster conversion**: a cheap low-quality probe predicts which quality step fits 500 KB instead of re-encoding every step, sharp YUV is off, still images try quality 100 first, and devices with 8 cores and 6 GB+ RAM convert 4 animated stickers at once (was 2).
+- **Faster downloads**: 12 parallel downloads (was 6) that no longer wait for conversion, and the proxy Worker now runs next to Telegram's API in Amsterdam.
+- The download speed readout shows the last second of network traffic instead of an average diluted by conversion time, then says "Downloaded, now converting" once every download has ended.
+
+### Fixed
+- Stickers failing when a large pack hit the proxy's rate limit: the app now waits and retries, and the per-device limit fits a full 120-sticker pack.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

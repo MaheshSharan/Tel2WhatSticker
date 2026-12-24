@@ -140,6 +140,7 @@
     <string name="conversion_status_eta">Time remaining: %1$d:%2$02d</string>
     <string name="conversion_download_speed">Download: %1$s/s</string>
     <string name="conversion_download_idle">Download: —</string>
+    <string name="conversion_download_finished">Downloaded, now converting</string>
     <string name="conversion_resume">Resume</string>
     <string name="conversion_next_batch">Convert next %1$d</string>
     <string name="conversion_next_batch_default">Convert more</string>

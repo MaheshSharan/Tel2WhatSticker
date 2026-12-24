@@ -81,9 +81,8 @@ Java_com_maheshsharan_tel2what_engine_encoder_AnimatedWebpEncoder_encodeAnimated
     config.quality = static_cast<float>(quality);
     config.lossless = 0;
     config.method = method < 0 ? 0 : (method > 6 ? 6 : method);
-    config.use_sharp_yuv = 1;                 // crisper colour edges on flat sticker art
+    config.use_sharp_yuv = 0;                 // sharp YUV doubles encode time and grows the file
     config.alpha_quality = 100;
-    config.thread_level = 1;                  // lets libwebp use a worker thread per frame
     if (!WebPValidateConfig(&config)) return nullptr;
 
     WebPAnimEncoder* enc = WebPAnimEncoderNew(width, height, &enc_options);
