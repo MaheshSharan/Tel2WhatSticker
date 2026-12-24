@@ -2,8 +2,8 @@ package com.maheshsharan.tel2what.ui.manual
 
 import android.net.Uri
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -54,28 +54,11 @@ class ManualUploadAdapter(
             binding.imgUploadSticker.contentDescription =
                 binding.root.context.getString(R.string.cd_sticker_number, bindingAdapterPosition + 1)
 
-            when (item.status) {
-                UploadStatus.IDLE -> {
-                    binding.layoutProcessing.visibility = View.GONE
-                    binding.imgSuccess.visibility = View.GONE
-                    binding.btnRemove.visibility = if (row.isProcessingGlobal) View.GONE else View.VISIBLE
-                }
-                UploadStatus.PROCESSING -> {
-                    binding.layoutProcessing.visibility = View.VISIBLE
-                    binding.imgSuccess.visibility = View.GONE
-                    binding.btnRemove.visibility = View.GONE
-                }
-                UploadStatus.READY -> {
-                    binding.layoutProcessing.visibility = View.GONE
-                    binding.imgSuccess.visibility = View.VISIBLE
-                    binding.btnRemove.visibility = View.GONE
-                }
-                UploadStatus.FAILED -> {
-                    binding.layoutProcessing.visibility = View.GONE
-                    binding.imgSuccess.visibility = View.GONE
-                    binding.btnRemove.visibility = if (row.isProcessingGlobal) View.GONE else View.VISIBLE
-                }
-            }
+            val status = item.status
+            binding.layoutProcessing.isVisible = status == UploadStatus.PROCESSING
+            binding.imgSuccess.isVisible = status == UploadStatus.READY
+            binding.layoutFailed.isVisible = status == UploadStatus.FAILED
+            binding.btnRemove.isVisible = !row.isProcessingGlobal && (status == UploadStatus.IDLE || status == UploadStatus.FAILED)
 
             binding.btnRemove.setOnClickListener {
                 onRemove(item.uri)

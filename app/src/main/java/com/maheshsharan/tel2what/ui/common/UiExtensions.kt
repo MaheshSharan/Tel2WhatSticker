@@ -2,7 +2,9 @@ package com.maheshsharan.tel2what.ui.common
 
 import android.os.Bundle
 import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.annotation.IdRes
+import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import com.bumptech.glide.Glide
@@ -73,6 +75,18 @@ fun ImageView.loadStickerFile(path: String, animate: Boolean = false) {
  * where Glide.with(view) throws "You cannot start a load for a destroyed activity".
  */
 fun ImageView.clearImage() = Glide.with(context.applicationContext).clear(this)
+
+/** Puts side-by-side views under each other when large text would break them. Stretched ones stay full width. */
+fun LinearLayout.stackForLargeText() {
+    if (resources.configuration.fontScale < 1.3f) return
+    orientation = LinearLayout.VERTICAL
+    val gap = (8 * resources.displayMetrics.density).toInt()
+    children.forEachIndexed { i, child ->
+        val width = if (child.layoutParams.width == 0) LinearLayout.LayoutParams.MATCH_PARENT else child.layoutParams.width
+        child.layoutParams = LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = if (i == 0) 0 else gap }
+    }
+}
 
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "0 B"

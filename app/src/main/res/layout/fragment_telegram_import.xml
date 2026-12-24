@@ -34,13 +34,10 @@
                     app:tint="?attr/colorOnSurface" />
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/Widget.Tel2What.ToolbarTitle"
                     android:layout_marginStart="8dp"
-                    android:text="@string/import_title"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textFontWeight="700"
-                    android:textSize="19sp" />
+                    android:text="@string/import_title" />
+
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -62,6 +59,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:letterSpacing="-0.02"
+                android:accessibilityHeading="true"
                 android:text="@string/import_heading"
                 android:textColor="?attr/colorOnSurface"
                 android:textFontWeight="700"
@@ -222,7 +220,7 @@
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline"
+        android:background="?attr/colorOutlineVariant"
         app:layout_constraintBottom_toTopOf="@id/bottomBar" />
 
     <LinearLayout

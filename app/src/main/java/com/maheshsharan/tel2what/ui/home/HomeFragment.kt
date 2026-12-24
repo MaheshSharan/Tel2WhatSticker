@@ -4,16 +4,18 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentHomeBinding
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
+import com.maheshsharan.tel2what.ui.conversion.ConversionProgress
 
 class HomeFragment : Fragment() {
 
@@ -56,12 +58,40 @@ class HomeFragment : Fragment() {
             adapter?.submitList(packs)
         }
 
+        val conversion = appContainer.conversionManager.progressData
+        collectWithLifecycle(conversion) { renderActiveConversion(it) }
+        binding.cardActiveConversion.setOnClickListener {
+            val running = conversion.value
+            navigateSafely(
+                R.id.action_homeFragment_to_downloadConversionFragment,
+                Bundle().apply {
+                    putString("packName", running.packName)
+                    putString("packTitle", running.packTitle)
+                    putBoolean("convertAll", true)
+                }
+            )
+        }
+
         binding.cardImportTelegram.setOnClickListener { navigateSafely(R.id.action_homeFragment_to_telegramImportFragment) }
         binding.cardManualUpload.setOnClickListener { navigateSafely(R.id.action_homeFragment_to_manualUploadFragment) }
         binding.btnSeeAll.setOnClickListener {
             // "See all" is the My Packs tab; switching tabs keeps one back stack per tab.
             requireActivity().findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId = R.id.storageManagementFragment
         }
+    }
+
+    /** The way back to a conversion that keeps running after its screen was left. */
+    private fun renderActiveConversion(progress: ConversionProgress) {
+        binding.cardActiveConversion.isVisible = progress.isRunning
+        if (!progress.isRunning) return
+        binding.txtActiveTitle.text = getString(R.string.notification_converting_title, progress.packTitle)
+        binding.txtActiveProgress.text = if (progress.overallTotal > 0) {
+            resources.getQuantityString(R.plurals.conversion_overall, progress.overallTotal, progress.readyCount, progress.overallTotal)
+        } else {
+            getString(R.string.conversion_status_starting)
+        }
+        binding.progressActive.max = progress.overallTotal.coerceAtLeast(1)
+        binding.progressActive.progress = progress.overallCompleted
     }
 
     override fun onDestroyView() {

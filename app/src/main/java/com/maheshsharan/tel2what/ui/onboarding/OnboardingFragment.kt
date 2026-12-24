@@ -7,6 +7,7 @@ import android.transition.TransitionManager
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.edit
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.widget.ViewPager2
@@ -24,7 +25,14 @@ class OnboardingFragment : Fragment() {
     private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) {
             super.onPageSelected(position)
+            backToPreviousPage.isEnabled = position > 0
             updateUI(position)
+        }
+    }
+
+    private val backToPreviousPage = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            binding.viewPager.currentItem -= 1
         }
     }
 
@@ -42,6 +50,7 @@ class OnboardingFragment : Fragment() {
 
         binding.viewPager.adapter = OnboardingPagerAdapter(this)
         binding.viewPager.registerOnPageChangeCallback(pageChangeCallback)
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backToPreviousPage)
 
         binding.btnNext.setOnClickListener {
             if (binding.viewPager.currentItem < 2) {

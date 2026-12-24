@@ -40,7 +40,7 @@ data class ManualUploadItem(
 )
 
 sealed class ManualUploadEvent {
-    data class NavigateToSelection(val packId: String) : ManualUploadEvent()
+    data class NavigateToSelection(val packId: String, val skipped: Int) : ManualUploadEvent()
     data class ShowMessage(@StringRes val messageRes: Int, val arg: Int = 0) : ManualUploadEvent()
     data class NotEnoughConverted(val converted: Int) : ManualUploadEvent()
 }
@@ -115,7 +115,7 @@ class ManualUploadViewModel(
                     return@launch
                 }
                 savePack(packId, packDir, done, animatedPack)
-                _events.send(ManualUploadEvent.NavigateToSelection(packId))
+                _events.send(ManualUploadEvent.NavigateToSelection(packId, skipped = items.size - done.size))
             } catch (e: CancellationException) {
                 packDir.deleteRecursively()
                 throw e
@@ -125,6 +125,8 @@ class ManualUploadViewModel(
                 _events.send(ManualUploadEvent.ShowMessage(R.string.manual_failed))
             } finally {
                 workDir.deleteRecursively()
+                // Failed images keep their mark; the others can be removed or converted again.
+                _items.update { list -> list.map { if (it.status == UploadStatus.FAILED) it else it.copy(status = UploadStatus.IDLE) } }
                 _isProcessing.value = false
             }
         }

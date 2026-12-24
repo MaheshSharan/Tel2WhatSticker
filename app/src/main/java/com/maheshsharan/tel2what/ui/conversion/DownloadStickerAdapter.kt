@@ -6,12 +6,10 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.color.MaterialColors
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.databinding.ItemDownloadStickerBinding
 import com.maheshsharan.tel2what.service.STATUS_CONVERTING
-import com.maheshsharan.tel2what.service.STATUS_DOWNLOADING
 import com.maheshsharan.tel2what.service.STATUS_FAILED
 import com.maheshsharan.tel2what.service.STATUS_READY
 import com.maheshsharan.tel2what.service.STATUS_STOPPED
@@ -40,17 +38,19 @@ class DownloadStickerAdapter : ListAdapter<StickerEntity, DownloadStickerAdapter
                 return
             }
             clear()
-            val (label, colorAttr, busy) = when (sticker.status) {
-                STATUS_DOWNLOADING -> Triple(R.string.status_downloading, com.google.android.material.R.attr.colorOnSurface, true)
-                STATUS_CONVERTING -> Triple(R.string.status_converting, com.google.android.material.R.attr.colorOnSurface, true)
-                STATUS_STOPPED -> Triple(R.string.status_stopped, com.google.android.material.R.attr.colorOnSurfaceVariant, false)
-                STATUS_FAILED -> Triple(R.string.status_failed, androidx.appcompat.R.attr.colorError, false)
-                else -> Triple(R.string.status_downloading, com.google.android.material.R.attr.colorOnSurface, true)
+            // Label and icon sit on a dark scrim in both themes, so they are always white.
+            val label = when (sticker.status) {
+                STATUS_CONVERTING -> R.string.status_converting
+                STATUS_STOPPED -> R.string.status_stopped
+                STATUS_FAILED -> R.string.status_failed
+                else -> R.string.status_downloading
             }
+            val failed = sticker.status == STATUS_FAILED
+            val busy = !failed && sticker.status != STATUS_STOPPED
             binding.layoutStatus.visibility = View.VISIBLE
             binding.progressSticker.visibility = if (busy) View.VISIBLE else View.GONE
             binding.txtStatus.setText(label)
-            binding.txtStatus.setTextColor(MaterialColors.getColor(binding.root, colorAttr))
+            binding.imgFailed.visibility = if (failed) View.VISIBLE else View.GONE
             binding.imgSticker.contentDescription = binding.root.context.getString(label)
         }
 

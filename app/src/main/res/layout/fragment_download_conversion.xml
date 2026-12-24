@@ -35,15 +35,10 @@
 
                 <TextView
                     android:id="@+id/txtPackTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    style="@style/Widget.Tel2What.ToolbarTitle"
                     android:layout_marginStart="8dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textFontWeight="700"
-                    android:textSize="19sp"
                     tools:text="Cool Cats Pack" />
+
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
@@ -84,6 +79,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:accessibilityHeading="true"
                             android:text="@string/conversion_heading"
                             android:textColor="?attr/colorOnSurface"
                             android:textFontWeight="700"
@@ -119,6 +115,7 @@
                     tools:progress="42" />
 
                 <LinearLayout
+                    android:id="@+id/progressRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -139,7 +136,7 @@
                         android:id="@+id/txtOverallProgress"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textAlignment="viewEnd"
+                        android:layout_marginStart="12dp"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textFontWeight="600"
                         android:textSize="12sp"
@@ -175,14 +172,14 @@
         app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
         app:layout_constraintBottom_toTopOf="@+id/bottomDivider"
         app:layout_constraintTop_toBottomOf="@id/progressSection"
-        app:spanCount="3"
+        app:spanCount="@integer/sticker_columns"
         tools:listitem="@layout/item_download_sticker" />
 
     <View
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline"
+        android:background="?attr/colorOutlineVariant"
         app:layout_constraintBottom_toTopOf="@id/bottomActions" />
 
     <LinearLayout

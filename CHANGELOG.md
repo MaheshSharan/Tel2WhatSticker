@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster conversion**: a cheap low-quality probe predicts which quality step fits 500 KB instead of re-encoding every step, sharp YUV is off, still images try quality 100 first, and devices with 8 cores and 6 GB+ RAM convert 4 animated stickers at once (was 2).
 - **Faster downloads**: 12 parallel downloads (was 6) that no longer wait for conversion, and the proxy Worker now runs next to Telegram's API in Amsterdam.
 - The download speed readout shows the last second of network traffic instead of an average diluted by conversion time, then says "Downloaded, now converting" once every download has ended.
+- **Conversion screen**: failed stickers are counted and can be retried, status labels are readable in light mode, and Home shows a card that leads back to a running conversion. Starting a second pack asks first.
+- **Create from images**: images that can't be converted are marked, and you are told when some were skipped.
+- **Accessibility**: large text no longer cuts off buttons, stickers have their own TalkBack names, settings switches are labelled, and small buttons are easier to tap.
+- **Look and wording**: matching titles on every screen, green dialogs with a red Delete, visible field outlines, a rounded update sheet, a light splash in light mode, more columns on wide screens, and "pack" instead of "batch".
 - The app builds for devices with 16 KB memory pages.
 - The privacy policy now describes the proxy, the per-install key and the update check.
 

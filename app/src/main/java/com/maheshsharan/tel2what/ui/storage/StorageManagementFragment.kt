@@ -4,8 +4,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.R
@@ -15,6 +17,7 @@ import com.maheshsharan.tel2what.ui.common.formatFileSize
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
+import com.maheshsharan.tel2what.ui.common.stackForLargeText
 
 class StorageManagementFragment : Fragment() {
 
@@ -53,6 +56,10 @@ class StorageManagementFragment : Fragment() {
         binding.recyclerStoragePacks.adapter = adapter
         binding.emptyStorage.txtEmptyTitle.setText(R.string.empty_storage_title)
         binding.emptyStorage.txtEmptySubtitle.setText(R.string.empty_storage_subtitle)
+        binding.emptyStorage.btnEmptyAction.visibility = View.VISIBLE
+        binding.emptyStorage.btnEmptyAction.setText(R.string.home_import_title)
+        binding.emptyStorage.btnEmptyAction.setOnClickListener { navigateSafely(R.id.action_global_telegramImportFragment) }
+        binding.storageActions.stackForLargeText()
 
         collectWithLifecycle(viewModel.state) { state ->
             binding.skeletonStorage.visibility = if (state.isLoading) View.VISIBLE else View.GONE
@@ -92,12 +99,16 @@ class StorageManagementFragment : Fragment() {
     }
 
     private fun confirm(title: String, message: String, positive: Int = R.string.action_delete, onConfirm: () -> Unit) {
-        MaterialAlertDialogBuilder(requireContext())
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(title)
             .setMessage(message)
             .setPositiveButton(positive) { _, _ -> onConfirm() }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
+        if (positive == R.string.action_delete) {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setTextColor(MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorError))
+        }
     }
 
     override fun onDestroyView() {

@@ -20,23 +20,25 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize">
 
-            <ImageView
-                android:id="@+id/btnBack"
-                style="@style/Widget.Tel2What.ToolbarBackButton"
-                android:layout_gravity="start"
-                android:contentDescription="@string/cd_navigate_back"
-                android:src="@drawable/ic_arrow_back"
-                app:tint="?attr/colorOnSurface" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:text="@string/export_hub_title"
-                android:textColor="?attr/colorOnSurface"
-                android:textFontWeight="700"
-                android:textSize="18sp" />
+                <ImageView
+                    android:id="@+id/btnBack"
+                    style="@style/Widget.Tel2What.ToolbarBackButton"
+                    android:contentDescription="@string/cd_navigate_back"
+                    android:src="@drawable/ic_arrow_back"
+                    app:tint="?attr/colorOnSurface" />
 
+                <TextView
+                    style="@style/Widget.Tel2What.ToolbarTitle"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/export_hub_title" />
+
+            </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -77,7 +79,7 @@
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="?attr/colorOutline"
+        android:background="?attr/colorOutlineVariant"
         app:layout_constraintBottom_toTopOf="@id/bottomActions" />
 
     <LinearLayout
