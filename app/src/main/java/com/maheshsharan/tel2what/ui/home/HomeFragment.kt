@@ -58,7 +58,8 @@ class HomeFragment : Fragment() {
             adapter?.submitList(packs)
         }
 
-        val conversion = appContainer.conversionManager.progressData
+        val manager = appContainer.conversionManager
+        val conversion = manager.progressData
         collectWithLifecycle(conversion) { renderActiveConversion(it) }
         binding.cardActiveConversion.setOnClickListener {
             val running = conversion.value
@@ -67,7 +68,7 @@ class HomeFragment : Fragment() {
                 Bundle().apply {
                     putString("packName", running.packName)
                     putString("packTitle", running.packTitle)
-                    putBoolean("convertAll", true)
+                    putBoolean("convertAll", manager.autoContinueAll)
                 }
             )
         }
