@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.ceil
 
 /**
  * App-scoped owner of Telegram pack download + conversion.
@@ -210,7 +211,9 @@ class ConversionManager(
     }
 
     private suspend fun runPendingBatches() {
-        StickerConversionService.start(appContext, currentPackTitle, _progressData.value.overallCompleted, totalInPack)
+        val done = _progressData.value.overallCompleted
+        val toDo = if (autoContinueAll) pending.size else minOf(BATCH_SIZE, pending.size)
+        StickerConversionService.start(appContext, currentPackTitle, done, done + toDo)
         try {
             do {
                 runSingleBatch()
@@ -270,7 +273,7 @@ class ConversionManager(
 
         val batchStart = System.currentTimeMillis()
         val batchDone = AtomicInteger(0)
-        val overallDone = AtomicInteger(_progressData.value.overallCompleted)
+        val doneBefore = _progressData.value.overallCompleted
         val downloadedBytes = AtomicLong(0L)
         _progressData.update {
             it.copy(
@@ -293,12 +296,7 @@ class ConversionManager(
             config = BatchRunConfig(batch, withIds, cacheDir, finalDir),
             downloadedBytes = downloadedBytes,
             onItemFinished = {
-                reportProgress(
-                    batchDone = batchDone.incrementAndGet(),
-                    batchTotal = batch.size,
-                    overallDone = overallDone.incrementAndGet(),
-                    batchStart = batchStart
-                )
+                reportProgress(batchDone.incrementAndGet(), batch.size, doneBefore, batchStart)
             }
         )
 
@@ -450,21 +448,21 @@ class ConversionManager(
         }
     }
 
-    private fun reportProgress(batchDone: Int, batchTotal: Int, overallDone: Int, batchStart: Long) {
+    private fun reportProgress(batchDone: Int, batchTotal: Int, doneBefore: Int, batchStart: Long) {
         val elapsedSec = ((System.currentTimeMillis() - batchStart) / 1000.0).coerceAtLeast(0.001)
         val rate = batchDone / elapsedSec
-        val ready = _stickers.value.count { it.status == STATUS_READY }
         _progressData.update {
+            val done = maxOf(it.batchCompleted, batchDone) // workers report in parallel; never count backwards
             it.copy(
-                overallCompleted = overallDone,
+                overallCompleted = doneBefore + done,
                 overallTotal = totalInPack,
-                batchCompleted = batchDone,
+                batchCompleted = done,
                 batchTotal = batchTotal,
-                readyCount = ready,
-                etaSeconds = if (rate > 0) ((batchTotal - batchDone) / rate).toLong() else null
+                readyCount = _stickers.value.count { sticker -> sticker.status == STATUS_READY },
+                etaSeconds = ceil((batchTotal - batchDone) / rate).toLong().coerceAtLeast(1) // never "0:00" while it works
             )
         }
-        StickerConversionService.updateProgress(appContext, overallDone, totalInPack, currentPackTitle)
+        StickerConversionService.updateProgress(appContext, doneBefore + batchDone, doneBefore + batchTotal, currentPackTitle)
     }
 
     private fun failPack(@StringRes message: Int) {

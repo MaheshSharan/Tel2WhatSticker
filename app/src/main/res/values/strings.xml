@@ -96,7 +96,6 @@
     </plurals>
     <string name="tray_custom_failed">That image couldn\'t be used as an icon. Try another one.</string>
     <string name="tray_save_failed">Couldn\'t save the tray icon. Please try again.</string>
-    <string name="export_added">Pack added to WhatsApp</string>
     <string name="export_rejected">WhatsApp couldn\'t add this pack: %1$s</string>
     <string name="export_name_required">Enter a pack name</string>
     <string name="export_author_required">Enter an author name</string>
@@ -129,6 +128,8 @@
     </plurals>
     <string name="percent">%1$d%%</string>
     <string name="conversion_heading">Converting for WhatsApp</string>
+    <string name="conversion_heading_done">Conversion finished</string>
+    <string name="conversion_heading_stopped">Conversion stopped</string>
     <plurals name="conversion_overall">
         <item quantity="one">%1$d of %2$d sticker ready</item>
         <item quantity="other">%1$d of %2$d stickers ready</item>

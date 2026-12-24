@@ -28,7 +28,7 @@ The format is read from the file's first bytes, not its name.
 | Animated WebP | `libwebp` | Same delay rule as GIF |
 | Still image | `ImageDecoder` | Camera photos are turned upright |
 
-- Long animations are cut at about 10 s, not sped up. A GIF or WebP with very long frames can still run over.
+- Animations longer than 10 s are cut, not sped up.
 - When frames are dropped, their time goes to the frame before, so playback speed stays the same.
 - A still image in an animated pack becomes two 500 ms frames.
 

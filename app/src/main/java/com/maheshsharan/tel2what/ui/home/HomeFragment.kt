@@ -101,11 +101,11 @@ class HomeFragment : Fragment() {
         if (!running) return
         binding.txtActiveTitle.text = getString(R.string.notification_converting_title, progress.packTitle)
         binding.txtActiveProgress.text = if (progress.overallTotal > 0) {
-            resources.getQuantityString(R.plurals.conversion_overall, progress.overallTotal, progress.readyCount, progress.overallTotal)
+            resources.getQuantityString(R.plurals.conversion_overall, progress.runTotal, progress.readyCount, progress.runTotal)
         } else {
             getString(R.string.conversion_status_starting)
         }
-        val total = progress.overallTotal.coerceAtLeast(1)
+        val total = progress.runTotal.coerceAtLeast(1)
         binding.progressActive.max = total
         binding.progressActive.progress = progress.overallCompleted
         binding.txtActivePercent.text = getString(R.string.percent, progress.overallCompleted * 100 / total)

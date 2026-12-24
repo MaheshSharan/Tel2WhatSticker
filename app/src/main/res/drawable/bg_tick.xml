@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sits behind ic_check_circle, whose tick is a hole: without it the sticker shows through.
+     Views need padding="0dp", or the inset shrinks their icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="3dp">
+    <shape android:shape="oval">
+        <solid android:color="?attr/colorOnPrimary" />
+    </shape>
+</inset>

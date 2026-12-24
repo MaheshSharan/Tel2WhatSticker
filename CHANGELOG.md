@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2]
+
+### Fixed
+- GIFs and animated WebPs with very long frames could run past WhatsApp's 10-second limit.
+- Conversion: the percentage, the sticker count and the notification now count the same stickers, the title changes when conversion finishes or stops, and "Time remaining: 0:00" no longer shows while it works.
+- Home: the waving duck's hand is no longer cut off.
+- Choose stickers: stickers no longer show through the tick.
+- Create from images: "Clear" looks disabled when there is nothing to clear.
+- Export: the "Pack added" message no longer covers the Done button, and a pack that isn't split starts with the same icon as on Home.
+
 ## [1.2.1] - 2026-12-24
 
 ### Added

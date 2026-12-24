@@ -10,9 +10,10 @@ object FrameTimingAdjuster {
     /**
      * Keeps about [targetFps]/[currentFps] of the frames. A dropped frame's time is added to the
      * frame shown before it, so playback speed is unchanged. Bitmaps are shared, never copied or recycled.
+     * The result never runs longer than 10 s.
      */
     fun decimateFps(frames: List<FrameData>, currentFps: Int, targetFps: Int): List<FrameData> {
-        if (targetFps >= currentFps || frames.isEmpty()) return frames
+        if (targetFps >= currentFps || frames.isEmpty()) return capTotal(frames)
         val keepRatio = targetFps.toFloat() / currentFps
         val result = mutableListOf<FrameData>()
         var credit = 1f - keepRatio // keep the first frame, then evenly spaced ones
@@ -63,8 +64,10 @@ object FrameTimingAdjuster {
         val result = mutableListOf<FrameData>()
         var total = 0
         for (frame in frames) {
-            val duration = minOf(frame.durationMs.coerceAtLeast(MIN_FRAME_MS), MAX_TOTAL_MS - total)
-            if (duration <= 0) break
+            val left = MAX_TOTAL_MS - total
+            if (left < MIN_FRAME_MS) break
+            // Always leaves room for a second frame: WhatsApp rejects single-frame animations.
+            val duration = minOf(frame.durationMs.coerceIn(MIN_FRAME_MS, MAX_TOTAL_MS - MIN_FRAME_MS), left)
             result += frame.copy(durationMs = duration)
             total += duration
         }

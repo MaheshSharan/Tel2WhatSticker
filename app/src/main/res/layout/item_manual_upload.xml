@@ -68,6 +68,8 @@
             android:layout_gravity="center"
             android:contentDescription="@string/cd_converted"
             android:elevation="2dp"
+            android:background="@drawable/bg_tick"
+            android:padding="0dp"
             android:src="@drawable/ic_check_circle"
             android:visibility="gone"
             app:tint="?attr/colorPrimary" />

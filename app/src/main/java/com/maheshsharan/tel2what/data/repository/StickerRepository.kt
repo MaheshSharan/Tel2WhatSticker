@@ -100,24 +100,30 @@ class StickerRepository(
             val chunks = BatchPartitioner.partition(newStickers)
 
             val packDir = File(appFilesDir, "packs/$parentPackId").apply { mkdirs() }
+            val isSplit = exportedIds.size + chunks.size > 1
             val batches = planExportBatches(parent, children, chunks, System.currentTimeMillis()).zip(chunks) { pack, chunk ->
-                withTrayIcon(pack, chunk, parent, packDir) to chunk.map { it.id }
+                withTrayIcon(pack, chunk, parent, packDir, isSplit) to chunk.map { it.id }
             }
             stickerDao.replaceExportBatches(children.filter { !it.isExported }.map { it.identifier }, batches)
             stickerDao.getChildPacksSync(parentPackId)
         }
 }
 
-/** Gives [pack] an icon made from its first usable sticker, unless it already has one. */
+/**
+ * Gives [pack] an icon, unless it already has one: the picture Home and My Packs show for the pack
+ * when it is exported whole, else its own first usable sticker.
+ */
 private fun withTrayIcon(
     pack: StickerPackEntity,
     stickers: List<StickerEntity>,
     parent: StickerPackEntity,
-    packDir: File
+    packDir: File,
+    isSplit: Boolean
 ): StickerPackEntity {
     if (pack.trayImageFile.isNotEmpty() && File(pack.trayImageFile).exists()) return pack
     val trayFile = File(packDir, "tray_${pack.identifier.substringAfterLast("__")}.webp")
-    val created = stickers.any { ImageProcessor.processTrayIcon(File(it.imageFile), trayFile) }
+    val copied = !isSplit && runCatching { File(parent.trayImageFile).copyTo(trayFile, overwrite = true) }.isSuccess
+    val created = copied || stickers.any { ImageProcessor.processTrayIcon(File(it.imageFile), trayFile) }
     return pack.copy(trayImageFile = if (created) trayFile.absolutePath else parent.trayImageFile)
 }
 

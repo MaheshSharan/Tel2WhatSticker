@@ -14,7 +14,6 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
-import com.google.android.material.snackbar.Snackbar
 import com.maheshsharan.tel2what.R
 import com.maheshsharan.tel2what.databinding.FragmentExportBinding
 import com.maheshsharan.tel2what.provider.StickerContentProvider
@@ -44,7 +43,7 @@ class ExportFragment : Fragment() {
             if (result.resultCode == Activity.RESULT_OK) {
                 viewModel.markExported(batchId)
                 _binding?.let {
-                    Snackbar.make(it.root, R.string.export_added, Snackbar.LENGTH_SHORT).show()
+                    // WhatsApp shows its own "added" message, so the duck is all we add.
                     it.animAdded.visibility = View.VISIBLE // plays once over the list; taps go through
                     it.animAdded.playAnimation()
                 }

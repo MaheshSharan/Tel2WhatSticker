@@ -2,6 +2,7 @@ package com.maheshsharan.tel2what.engine
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
 import com.bumptech.glide.gifdecoder.GifHeaderParser
 import com.maheshsharan.tel2what.engine.decoder.AnimatedWebpDecoder
@@ -100,21 +101,21 @@ class StickerConversionEngine(private val context: Context) {
             ?: return@withContext StickerConversionResult.Failed("Could not decode image.")
         val frame = FrameNormalizer.normalizeToSubCanvas(decoded, config.targetWidth, config.targetHeight)
         try {
-            // WhatsApp rejects single-frame animated stickers, so hold the image over two frames.
-            encodeLadder(listOf(FrameData(frame, 500), FrameData(frame, 500)), outputFile, sourceFps = config.targetFps)
+            encodeLadder(holdStill(frame), outputFile, sourceFps = config.targetFps)
         } finally {
             frame.recycle()
         }
     }
+
+    /** WhatsApp rejects single-frame animated stickers, so hold the image over two frames. */
+    private fun holdStill(bitmap: Bitmap) = List(2) { FrameData(bitmap, 500) }
 
     private suspend fun animated(inputFile: File, outputFile: File, type: SourceType): StickerConversionResult = withContext(Dispatchers.IO) {
         var frames: List<FrameData> = emptyList()
         try {
             frames = decodeFrames(inputFile, type)
             if (frames.isEmpty()) return@withContext StickerConversionResult.Failed("No frames could be decoded.")
-            if (frames.size == 1) {
-                frames = listOf(frames[0], FrameData(frames[0].bitmap, frames[0].durationMs))
-            }
+            if (frames.size == 1) frames = holdStill(frames[0].bitmap)
             encodeLadder(frames, outputFile, sourceFps = config.targetFps)
         } finally {
             frames.map { it.bitmap }.distinct().forEach { if (!it.isRecycled) it.recycle() }

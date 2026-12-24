@@ -27,6 +27,8 @@ data class ConversionProgress(
     val isError: Boolean get() = errorRes != null
     val hasNextBatch: Boolean get() = isBatchFinished && !isAllFinished && !isError && !isStopped
     val isRunning: Boolean get() = packName.isNotEmpty() && !isBatchFinished && !isError
+    /** Stickers done once this run ends: "Convert first 30" ends at 30, even in a pack of 104. */
+    val runTotal: Int get() = if (batchTotal > 0) overallCompleted - batchCompleted + batchTotal else maxOf(overallTotal, overallCompleted)
 }
 
 /** Screen-facing view of the app-scoped [ConversionManager]; the work outlives this ViewModel. */

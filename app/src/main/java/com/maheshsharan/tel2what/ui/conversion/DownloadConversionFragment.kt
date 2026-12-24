@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -109,13 +110,13 @@ class DownloadConversionFragment : Fragment() {
         binding.skeletonGrid.skeletonStickerGrid.visibility = if (loading) View.VISIBLE else View.GONE
         binding.recyclerStickers.visibility = if (noStickersYet) View.GONE else View.VISIBLE
 
-        val batchTotal = progress.batchTotal.coerceAtLeast(1)
-        val batchDone = progress.batchCompleted.coerceIn(0, batchTotal)
-        binding.progressBar.max = batchTotal
-        binding.progressBar.progress = batchDone
-        binding.txtPercent.text = getString(R.string.percent, batchDone * 100 / batchTotal)
+        val total = progress.runTotal.coerceAtLeast(1)
+        binding.progressBar.max = total
+        binding.progressBar.progress = progress.overallCompleted
+        binding.txtPercent.text = getString(R.string.percent, progress.overallCompleted * 100 / total)
         binding.txtOverallProgress.text =
-            resources.getQuantityString(R.plurals.conversion_overall, progress.overallTotal, progress.readyCount, progress.overallTotal)
+            resources.getQuantityString(R.plurals.conversion_overall, progress.runTotal, progress.readyCount, progress.runTotal)
+        binding.txtHeading.setText(headingOf(progress))
 
         binding.errorBanner.cardErrorBanner.visibility = if (progress.isError) View.VISIBLE else View.GONE
         progress.errorRes?.let { binding.errorBanner.txtErrorMessage.setText(it) }
@@ -130,6 +131,13 @@ class DownloadConversionFragment : Fragment() {
             else -> getString(R.string.conversion_download_idle)
         }
         binding.txtDownloadSpeed.visibility = if (progress.isBatchFinished) View.GONE else View.VISIBLE
+    }
+
+    @StringRes
+    private fun headingOf(progress: ConversionProgress): Int = when {
+        progress.isError || progress.isStopped -> R.string.conversion_heading_stopped
+        progress.isBatchFinished -> R.string.conversion_heading_done
+        else -> R.string.conversion_heading
     }
 
     private fun statusText(progress: ConversionProgress, failed: Int): String = when {
