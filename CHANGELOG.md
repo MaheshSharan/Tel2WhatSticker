@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - WhatsApp rejected a whole animated pack when one of its stickers doesn't move. Those stickers now work, and packs converted earlier are repaired when you export them.
+- Telegram packs that mix still and animated stickers: still ones are now saved as still stickers, within WhatsApp's 100 KB limit.
 - GIFs and animated WebPs with very long frames could run past WhatsApp's 10-second limit.
 - Conversion: the percentage, the sticker count and the notification now count the same stickers, the title changes when conversion finishes or stops, and "Time remaining: 0:00" no longer shows while it works.
 - Home: the waving duck's hand is no longer cut off.
