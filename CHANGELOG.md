@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.2.2]
+## [1.2.2] - 2026-12-24
 
 ### Fixed
 - WhatsApp rejected a whole animated pack when one of its stickers doesn't move. Those stickers now work, and packs converted earlier are repaired when you export them.
@@ -144,7 +144,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom YUV to RGB color space conversion
 - Adaptive compression loop to meet WhatsApp's 500KB limit
 
-[Unreleased]: https://github.com/MaheshSharan/Tel2WhatSticker/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/MaheshSharan/Tel2WhatSticker/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.2.2
 [1.2.1]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.2.1
 [1.2.0]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.2.0
 [1.1.4]: https://github.com/MaheshSharan/Tel2WhatSticker/releases/tag/v1.1.4
