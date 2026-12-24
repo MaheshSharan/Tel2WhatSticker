@@ -183,6 +183,7 @@ async function handleStickerFile(fileId: string, env: Env): Promise<Response> {
     `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${encodeURIComponent(fileId)}`
   );
   if (!metaRes.ok) {
+    if (metaRes.status === 429) return jsonError(429, "rate_limited");
     return jsonError(metaRes.status === 400 ? 404 : 502, "telegram_getfile_failed");
   }
 
@@ -197,6 +198,7 @@ async function handleStickerFile(fileId: string, env: Env): Promise<Response> {
   const fileRes = await fetch(
     `https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${filePath}`
   );
+  if (fileRes.status === 429) return jsonError(429, "rate_limited");
   if (!fileRes.ok || !fileRes.body) {
     return jsonError(502, "telegram_download_failed");
   }

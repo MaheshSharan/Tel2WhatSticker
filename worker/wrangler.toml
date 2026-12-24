@@ -4,6 +4,11 @@ compatibility_date = "2026-04-01"
 workers_dev = true
 preview_urls = false
 
+# api.telegram.org is single-homed in Amsterdam and every sticker needs two calls to it, so run
+# next to it instead of next to the user (Singapore -> Telegram costs ~480 ms per cold call).
+[placement]
+region = "azure:westeurope"
+
 [vars]
 APP_REG_PUB_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYOFbIvU6OnAsgy8uIJ9r4ELZkuCHCikHxzED9g6BoAw-TGQg3cKr9gYXOu-1DPz-x20O459KpiI19wmuQJpELg"
 
@@ -18,14 +23,14 @@ period = 60
 name = "RL_IP"
 namespace_id = "1002"
 [ratelimits.simple]
-limit = 180
+limit = 1200 # shared by everyone behind one carrier NAT
 period = 60
 
 [[ratelimits]]
 name = "RL_CLIENT"
 namespace_id = "1003"
 [ratelimits.simple]
-limit = 120
+limit = 600 # one request per sticker: a full 120-sticker pack must fit in one window
 period = 60
 
 [[durable_objects.bindings]]

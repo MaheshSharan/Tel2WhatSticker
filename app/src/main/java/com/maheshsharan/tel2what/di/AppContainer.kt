@@ -28,7 +28,7 @@ class AppContainer(context: Context) {
     val okHttpClient: OkHttpClient by lazy {
         val dispatcher = Dispatcher().apply {
             maxRequests = 16
-            maxRequestsPerHost = 8
+            maxRequestsPerHost = 16
         }
         OkHttpClient.Builder()
             .dispatcher(dispatcher)

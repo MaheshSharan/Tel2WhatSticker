@@ -38,8 +38,8 @@ import java.util.concurrent.atomic.AtomicLong
  * App-scoped owner of Telegram pack download + conversion.
  *
  * Uses a two-stage producer/consumer pipeline: parallel download workers stream
- * stickers from the proxy into a bounded channel while conversion workers encode
- * them concurrently, tracking live network download throughput.
+ * stickers from the proxy to disk while conversion workers encode them concurrently.
+ * Downloads never wait for encoding, so the speed readout shows the network alone.
  */
 class ConversionManager(
     private val appContext: Context,
@@ -50,11 +50,14 @@ class ConversionManager(
     private companion object {
         const val TAG = "Tel2What:ConversionMgr"
         const val BATCH_SIZE = 30
-        const val DOWNLOAD_WORKERS = 6
+        // Stickers are small files, so latency is the limit, not bandwidth: many requests at once.
+        const val DOWNLOAD_WORKERS = 12
         const val CONVERSION_WORKERS = 4
-        const val QUEUE_CAPACITY = 10
-        const val SPEED_TICK_MS = 500L
+        const val SPEED_TICK_MS = 1000L
         const val NETWORK_ATTEMPTS = 3
+        // The proxy's rate-limit window is 60 s; wait it out instead of failing the sticker.
+        const val RATE_LIMIT_WAITS = 7
+        const val RATE_LIMIT_DELAY_MS = 10_000L
         const val DEFAULT_EMOJI = "😀"
     }
 
@@ -68,8 +71,7 @@ class ConversionManager(
         val batch: List<TelegramSticker>,
         val entities: List<StickerEntity>,
         val cacheDir: File,
-        val finalDir: File,
-        val startMs: Long
+        val finalDir: File
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -270,6 +272,7 @@ class ConversionManager(
                 batchTotal = batch.size,
                 batchCompleted = 0,
                 downloadBytesPerSec = 0L,
+                downloadsFinished = false,
                 isBatchFinished = false,
                 isAllFinished = false,
                 errorRes = null,
@@ -282,15 +285,14 @@ class ConversionManager(
         val finalDir = File(appContext.filesDir, "packs/$packName").apply { mkdirs() }
 
         executeProducerConsumerBatch(
-            config = BatchRunConfig(batch, withIds, cacheDir, finalDir, batchStart),
+            config = BatchRunConfig(batch, withIds, cacheDir, finalDir),
             downloadedBytes = downloadedBytes,
             onItemFinished = {
                 reportProgress(
                     batchDone = batchDone.incrementAndGet(),
                     batchTotal = batch.size,
                     overallDone = overallDone.incrementAndGet(),
-                    batchStart = batchStart,
-                    speedBps = computeSpeedBps(downloadedBytes, batchStart)
+                    batchStart = batchStart
                 )
             }
         )
@@ -307,15 +309,18 @@ class ConversionManager(
         downloadedBytes: AtomicLong,
         onItemFinished: () -> Unit
     ) = coroutineScope {
-        val downloadQueue = Channel<QueuedDownload>(QUEUE_CAPACITY)
+        val downloadQueue = Channel<QueuedDownload>(Channel.UNLIMITED) { it.cacheFile?.delete() }
         val tasks = Channel<Pair<TelegramSticker, Long>>(Channel.UNLIMITED)
         config.batch.forEachIndexed { index, sticker -> tasks.trySend(sticker to config.entities[index].id) }
         tasks.close()
 
         val speedTicker = launch {
+            var previous = 0L
             while (isActive) {
                 delay(SPEED_TICK_MS)
-                val speed = computeSpeedBps(downloadedBytes, config.startMs)
+                val total = downloadedBytes.get()
+                val speed = (total - previous) * 1000L / SPEED_TICK_MS
+                previous = total
                 _progressData.update { it.copy(downloadBytesPerSec = speed) }
             }
         }
@@ -333,6 +338,7 @@ class ConversionManager(
                 } finally {
                     if (remainingProducers.decrementAndGet() == 0) {
                         downloadQueue.close()
+                        if (isActive) _progressData.update { it.copy(downloadsFinished = true) } // false after Stop
                     }
                 }
             }
@@ -347,13 +353,12 @@ class ConversionManager(
                 }
             }
         }
-        workers.forEach { it.join() }
-        speedTicker.cancel()
-    }
-
-    private fun computeSpeedBps(downloadedBytes: AtomicLong, startMs: Long): Long {
-        val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(100L)
-        return (downloadedBytes.get() * 1000L) / elapsedMs
+        try {
+            workers.forEach { it.join() }
+        } finally {
+            downloadQueue.cancel() // after Stop, deletes downloads that were never converted
+            speedTicker.cancel()
+        }
     }
 
     private suspend fun downloadStickerToCache(
@@ -362,8 +367,13 @@ class ConversionManager(
         onBytesRead: (Long) -> Unit
     ): File? = try {
         val base = File(cacheDir, sticker.fileUniqueId)
+        var waits = 0 // shared by all attempts, so a lasting limit fails the sticker after about a minute
         val outcome = withRetry {
-            val res = repository.downloadTelegramFile(sticker.fileId, base, onBytesRead)
+            var res = repository.downloadTelegramFile(sticker.fileId, base, onBytesRead)
+            while (res.rateLimited && waits++ < RATE_LIMIT_WAITS) {
+                delay(RATE_LIMIT_DELAY_MS)
+                res = repository.downloadTelegramFile(sticker.fileId, base, onBytesRead)
+            }
             if (!res.success) error("Download failed")
             res
         }
@@ -435,7 +445,7 @@ class ConversionManager(
         }
     }
 
-    private fun reportProgress(batchDone: Int, batchTotal: Int, overallDone: Int, batchStart: Long, speedBps: Long) {
+    private fun reportProgress(batchDone: Int, batchTotal: Int, overallDone: Int, batchStart: Long) {
         val elapsedSec = ((System.currentTimeMillis() - batchStart) / 1000.0).coerceAtLeast(0.001)
         val rate = batchDone / elapsedSec
         val ready = _stickers.value.count { it.status == STATUS_READY }
@@ -446,7 +456,6 @@ class ConversionManager(
                 batchCompleted = batchDone,
                 batchTotal = batchTotal,
                 readyCount = ready,
-                downloadBytesPerSec = speedBps,
                 etaSeconds = if (rate > 0) ((batchTotal - batchDone) / rate).toLong() else null
             )
         }

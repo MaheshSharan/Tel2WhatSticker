@@ -19,7 +19,7 @@ class FileDownloader(
     private val auth: ProxyAuthManager
 ) {
 
-    data class DownloadOutcome(val success: Boolean, val extension: String = "")
+    data class DownloadOutcome(val success: Boolean, val extension: String = "", val rateLimited: Boolean = false)
 
     private companion object {
         const val MAX_BYTES = 20L * 1024 * 1024
@@ -39,6 +39,7 @@ class FileDownloader(
                 response = client.newCall(auth.refreshCertAndSignedGet(proxyPath)).await()
             }
             response.use { res ->
+                if (res.code == 429) return@withContext DownloadOutcome(false, rateLimited = true)
                 val ext = sanitizeExt(res.header("X-Telegram-Ext"))
                 val finalFile = if (ext.isNotEmpty() && !destBaseFile.name.endsWith(ext)) {
                     File(destBaseFile.parentFile, destBaseFile.name + ext)

@@ -110,10 +110,11 @@ class DownloadConversionFragment : Fragment() {
         binding.errorBanner.cardErrorBanner.visibility = if (progress.isError) View.VISIBLE else View.GONE
         progress.errorRes?.let { binding.errorBanner.txtErrorMessage.setText(it) }
         binding.txtEtaSpeed.text = statusText(progress)
-        binding.txtDownloadSpeed.text = if (progress.downloadBytesPerSec > 0L) {
-            getString(R.string.conversion_download_speed, formatFileSize(progress.downloadBytesPerSec))
-        } else {
-            getString(R.string.conversion_download_idle)
+        binding.txtDownloadSpeed.text = when {
+            progress.downloadsFinished -> getString(R.string.conversion_download_finished)
+            progress.downloadBytesPerSec > 0L ->
+                getString(R.string.conversion_download_speed, formatFileSize(progress.downloadBytesPerSec))
+            else -> getString(R.string.conversion_download_idle)
         }
         binding.txtDownloadSpeed.visibility = if (progress.isBatchFinished) View.GONE else View.VISIBLE
     }

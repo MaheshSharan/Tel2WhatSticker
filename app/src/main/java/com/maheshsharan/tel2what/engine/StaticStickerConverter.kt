@@ -35,8 +35,8 @@ class StaticStickerConverter {
         var best: ByteArray? = null
         var low = 10
         var high = 100
+        var quality = high // most Telegram stickers fit at 100, which saves the whole search
         while (low <= high) {
-            val quality = (low + high) / 2
             out.reset()
             bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out)
             if (out.size() <= maxBytes) {
@@ -45,6 +45,7 @@ class StaticStickerConverter {
             } else {
                 high = quality - 1
             }
+            quality = (low + high) / 2
         }
         return best
     }
