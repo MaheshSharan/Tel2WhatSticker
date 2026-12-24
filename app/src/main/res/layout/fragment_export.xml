@@ -75,6 +75,19 @@
         app:layout_constraintTop_toBottomOf="@id/errorBanner"
         tools:listitem="@layout/item_export_batch" />
 
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/animAdded"
+        android:layout_width="264dp"
+        android:layout_height="264dp"
+        android:elevation="8dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/bottomDivider"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/appBarLayout"
+        app:lottie_rawRes="@raw/duck_added" />
+
     <View
         android:id="@+id/bottomDivider"
         android:layout_width="match_parent"

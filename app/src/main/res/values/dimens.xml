@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="duck_cloud_alpha" format="float" type="dimen">0.6</item>
+    <!-- Room above the import card for the duck; his arms rest exactly on the card edge. -->
+    <dimen name="duck_headroom">44dp</dimen>
+</resources>

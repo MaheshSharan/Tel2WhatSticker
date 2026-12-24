@@ -9,6 +9,13 @@
     android:orientation="vertical"
     android:padding="24dp">
 
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/animEmpty"
+        android:layout_width="202dp"
+        android:layout_height="160dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/imgEmptyIcon"
         android:layout_width="48dp"

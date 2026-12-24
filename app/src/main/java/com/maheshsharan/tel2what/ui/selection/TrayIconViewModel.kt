@@ -85,11 +85,15 @@ class TrayIconViewModel(
             val prefix = "tray_custom_$packId"
             val out = File(appContext.cacheDir, "${prefix}_${System.currentTimeMillis()}.webp")
             val ok = withContext(Dispatchers.IO) {
-                appContext.cacheDir.listFiles { _, name -> name.startsWith(prefix) }?.forEach { it.delete() }
                 val temp = File.createTempFile("tray", null, appContext.cacheDir)
                 try {
                     appContext.contentResolver.openInputStream(uri)?.use { input -> temp.outputStream().use { input.copyTo(it) } }
-                    ImageProcessor.processTrayIcon(temp, out)
+                    ImageProcessor.processTrayIcon(temp, out).also { created ->
+                        // Older picks go only once the new one works: until then one of them is still selected.
+                        if (created) {
+                            appContext.cacheDir.listFiles { _, name -> name.startsWith(prefix) && name != out.name }?.forEach { it.delete() }
+                        }
+                    }
                 } catch (_: Exception) {
                     false
                 } finally {

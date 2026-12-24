@@ -15,6 +15,7 @@ import com.maheshsharan.tel2what.databinding.FragmentStickerSelectionBinding
 import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.showDuck
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 
 class StickerSelectionFragment : Fragment() {
@@ -47,6 +48,7 @@ class StickerSelectionFragment : Fragment() {
         binding.rulesBanner.txtRulesText.setText(R.string.rule_pack_limits)
         binding.emptySelection.txtEmptyTitle.setText(R.string.empty_selection_title)
         binding.emptySelection.txtEmptySubtitle.setText(R.string.empty_selection_subtitle)
+        binding.emptySelection.showDuck()
 
         adapter = SelectableStickerAdapter { viewModel.toggle(it) }
         binding.recyclerStickers.adapter = adapter

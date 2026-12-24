@@ -11,70 +11,69 @@
         android:id="@+id/viewPager"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@id/pageIndicator"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <LinearLayout
-        android:id="@+id/pageIndicator"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="14dp"
-        android:gravity="center"
-        android:orientation="horizontal"
         app:layout_constraintBottom_toTopOf="@id/bottomLayout"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <View
-            android:id="@+id/dot0"
-            android:layout_width="28dp"
-            android:layout_height="6dp"
-            android:layout_marginHorizontal="4dp"
-            android:background="@drawable/bg_progress_bar" />
-
-        <View
-            android:id="@+id/dot1"
-            android:layout_width="8dp"
-            android:layout_height="6dp"
-            android:layout_marginHorizontal="4dp"
-            android:background="@drawable/bg_progress_bar" />
-
-        <View
-            android:id="@+id/dot2"
-            android:layout_width="8dp"
-            android:layout_height="6dp"
-            android:layout_marginHorizontal="4dp"
-            android:background="@drawable/bg_progress_bar" />
-    </LinearLayout>
+        app:layout_constraintTop_toTopOf="parent" />
 
     <LinearLayout
         android:id="@+id/bottomLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="18dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="20dp"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnNext"
-            style="@style/Widget.Tel2What.PrimaryButton"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:id="@+id/pageIndicator"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/action_next" />
+            android:layout_weight="1"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/dot0"
+                android:layout_width="28dp"
+                android:layout_height="6dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="@drawable/bg_progress_bar" />
+
+            <View
+                android:id="@+id/dot1"
+                android:layout_width="8dp"
+                android:layout_height="6dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="@drawable/bg_progress_bar" />
+
+            <View
+                android:id="@+id/dot2"
+                android:layout_width="8dp"
+                android:layout_height="6dp"
+                android:layout_marginHorizontal="4dp"
+                android:background="@drawable/bg_progress_bar" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSkip"
             style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
             android:minHeight="48dp"
             android:text="@string/action_skip"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textFontWeight="600"
             android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNext"
+            style="@style/Widget.Tel2What.PrimaryButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="112dp"
+            android:text="@string/action_next" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

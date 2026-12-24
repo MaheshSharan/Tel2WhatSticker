@@ -90,7 +90,10 @@ class ConversionManager(
     @Volatile private var currentPackName = ""
     @Volatile private var currentPackTitle = ""
     @Volatile private var currentPackIsAnimated = false
-    @Volatile private var autoContinueAll = false
+
+    /** False when the user chose to convert 30 stickers at a time. */
+    @Volatile var autoContinueAll = false
+        private set
 
     fun initAndStart(
         packName: String,

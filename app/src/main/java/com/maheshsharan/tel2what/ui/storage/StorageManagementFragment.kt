@@ -16,6 +16,7 @@ import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
 import com.maheshsharan.tel2what.ui.common.formatFileSize
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.showDuck
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 import com.maheshsharan.tel2what.ui.common.stackForLargeText
 
@@ -56,6 +57,7 @@ class StorageManagementFragment : Fragment() {
         binding.recyclerStoragePacks.adapter = adapter
         binding.emptyStorage.txtEmptyTitle.setText(R.string.empty_storage_title)
         binding.emptyStorage.txtEmptySubtitle.setText(R.string.empty_storage_subtitle)
+        binding.emptyStorage.showDuck()
         binding.emptyStorage.btnEmptyAction.visibility = View.VISIBLE
         binding.emptyStorage.btnEmptyAction.setText(R.string.home_import_title)
         binding.emptyStorage.btnEmptyAction.setOnClickListener { navigateSafely(R.id.action_global_telegramImportFragment) }

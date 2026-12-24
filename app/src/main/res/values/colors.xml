@@ -49,6 +49,13 @@
     <color name="shimmer_base_dark">#17232A</color>
     <color name="shimmer_highlight_dark">#223039</color>
 
+    <!-- Behind the duck: one stage colour per onboarding page, and the sky over the running progress bar -->
+    <color name="duck_stage_import">#C9EFD8</color>
+    <color name="duck_stage_private">#21C063</color>
+    <color name="duck_stage_ready">#076643</color>
+    <color name="duck_sky">#C9EFD8</color>
+    <color name="duck_track">#A9DDBF</color>
+
     <color name="launcher_background">#FFFFFF</color>
     <color name="splash_background">#F6F8F7</color>
     <color name="white">#FFFFFFFF</color>

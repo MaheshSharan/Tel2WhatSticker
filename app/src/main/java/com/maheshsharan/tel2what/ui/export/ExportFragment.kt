@@ -1,5 +1,7 @@
 package com.maheshsharan.tel2what.ui.export
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -41,7 +43,11 @@ class ExportFragment : Fragment() {
         if (batchId != null) {
             if (result.resultCode == Activity.RESULT_OK) {
                 viewModel.markExported(batchId)
-                _binding?.let { Snackbar.make(it.root, R.string.export_added, Snackbar.LENGTH_SHORT).show() }
+                _binding?.let {
+                    Snackbar.make(it.root, R.string.export_added, Snackbar.LENGTH_SHORT).show()
+                    it.animAdded.visibility = View.VISIBLE // plays once over the list; taps go through
+                    it.animAdded.playAnimation()
+                }
             } else {
                 viewModel.clearLaunching(batchId)
                 // WhatsApp explains rejected packs in "validation_error"; a plain cancel has none.
@@ -81,6 +87,11 @@ class ExportFragment : Fragment() {
             onExportClick = { exportBatch(it) }
         )
         binding.recyclerBatches.adapter = adapter
+        binding.animAdded.addAnimatorListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                _binding?.animAdded?.visibility = View.GONE
+            }
+        })
 
         collectWithLifecycle(viewModel.state) { render(it) }
         viewModel.load(packId)

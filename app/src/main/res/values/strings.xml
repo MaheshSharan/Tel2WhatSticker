@@ -262,7 +262,6 @@
     <string name="cd_remove_sticker">Remove sticker</string>
     <string name="cd_delete_pack">Delete pack</string>
     <string name="cd_external_link">Open external link</string>
-    <string name="cd_onboarding_illustration">Onboarding illustration</string>
 
     <!-- Common Actions & States -->
     <string name="action_retry">Retry</string>

@@ -24,6 +24,7 @@ import com.maheshsharan.tel2what.ui.common.collectWithLifecycle
 import com.maheshsharan.tel2what.ui.common.loadStickerFile
 import com.maheshsharan.tel2what.ui.common.navigateSafely
 import com.maheshsharan.tel2what.ui.common.requireAppContainer
+import com.maheshsharan.tel2what.ui.common.showDuck
 import com.maheshsharan.tel2what.ui.common.simpleViewModelFactory
 
 class TelegramImportFragment : Fragment() {
@@ -88,6 +89,7 @@ class TelegramImportFragment : Fragment() {
         binding.cardPreviewSkeleton.visibility = if (loading) View.VISIBLE else View.GONE
         binding.cardPreview.visibility = if (state is ImportState.Ready || state is ImportState.Existing) View.VISIBLE else View.GONE
         binding.errorBanner.cardErrorBanner.visibility = if (state is ImportState.Error) View.VISIBLE else View.GONE
+        renderOfflineDuck(state)
         binding.btnAction.isEnabled = !loading
         binding.btnSecondaryAction.isEnabled = !loading
 
@@ -106,6 +108,13 @@ class TelegramImportFragment : Fragment() {
             is ImportState.Ready -> renderReady(state)
             is ImportState.Existing -> renderExisting(state)
         }
+    }
+
+    private fun renderOfflineDuck(state: ImportState) {
+        val message = (state as? ImportState.Error)?.messageRes
+        val noConnection = message == R.string.error_offline || message == R.string.error_network
+        binding.animOffline.visibility = if (noConnection) View.VISIBLE else View.GONE
+        if (noConnection) binding.animOffline.showDuck(R.raw.duck_offline)
     }
 
     private fun renderReady(state: ImportState.Ready) {

@@ -95,23 +95,20 @@ class AppUpdateManager(
     }
 
     private fun handleCheckResponse(res: okhttp3.Response, force: Boolean, now: Long): UpdateCheckResult {
+        preferences.lastUpdateCheckMs = now // errors count too, so a rate limit isn't hit again on every launch
         val result = when {
             !ReleaseParser.isAllowedUrl(res.request.url.toString()) -> UpdateCheckResult.NetworkError
-            res.code == HTTP_NOT_MODIFIED -> {
-                preferences.lastUpdateCheckMs = now
-                evaluateReleaseJson(preferences.cachedReleaseJson.orEmpty(), force)
-            }
+            res.code == HTTP_NOT_MODIFIED -> evaluateReleaseJson(preferences.cachedReleaseJson.orEmpty(), force)
             res.code == HTTP_FORBIDDEN || res.code == HTTP_TOO_MANY -> UpdateCheckResult.RateLimited
             !res.isSuccessful -> UpdateCheckResult.NetworkError
-            else -> parseSuccessfulRelease(res, force, now)
+            else -> parseSuccessfulRelease(res, force)
         }
         return result
     }
 
-    private fun parseSuccessfulRelease(res: okhttp3.Response, force: Boolean, now: Long): UpdateCheckResult {
+    private fun parseSuccessfulRelease(res: okhttp3.Response, force: Boolean): UpdateCheckResult {
         val body = res.body?.string().orEmpty()
         res.header("ETag")?.let { preferences.updateEtag = it }
-        preferences.lastUpdateCheckMs = now
         if (body.isNotEmpty()) preferences.cachedReleaseJson = body
         return evaluateReleaseJson(body, force)
     }

@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -157,6 +158,8 @@ class DownloadConversionFragment : Fragment() {
         binding.btnStop.isVisible = running
         binding.btnStop.isEnabled = !progress.isStopping
         binding.btnStop.setText(if (progress.isStopping) R.string.conversion_stopping else R.string.action_stop)
+        // The longer label needs the icon's room; with both, it wraps and pushes the icon out of line.
+        binding.btnStop.icon = if (progress.isStopping) null else AppCompatResources.getDrawable(requireContext(), R.drawable.ic_close)
 
         binding.btnDownloadMore.isVisible = showMore
         binding.btnDownloadMore.text = when {

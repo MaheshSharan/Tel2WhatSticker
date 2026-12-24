@@ -7,22 +7,24 @@
     android:layout_height="match_parent"
     android:background="?attr/android:colorBackground">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:id="@+id/appBarLayout"
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/android:colorBackground"
-        app:elevation="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize">
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="24dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="?attr/actionBarSize"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -36,25 +38,7 @@
                     style="@style/Widget.Tel2What.ToolbarTitle"
                     android:layout_marginStart="8dp"
                     android:text="@string/app_name" />
-
             </LinearLayout>
-        </androidx.appcompat.widget.Toolbar>
-    </com.google.android.material.appbar.AppBarLayout>
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:clipToPadding="false"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/appBarLayout">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="24dp">
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardActiveConversion"
@@ -68,86 +52,156 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/txtActiveTitle"
+                    <!-- The duck runs along the progress bar, which always fills from the left. -->
+                    <FrameLayout
+                        android:id="@+id/runnerTrack"
+                        android:layout_width="match_parent"
+                        android:layout_height="124dp"
+                        android:background="@color/duck_sky"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:layoutDirection="ltr">
+
+                        <com.airbnb.lottie.LottieAnimationView
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:alpha="@dimen/duck_cloud_alpha"
+                            android:scaleType="centerCrop"
+                            app:lottie_autoPlay="true"
+                            app:lottie_loop="true"
+                            app:lottie_rawRes="@raw/duck_sky" />
+
+                        <ProgressBar
+                            android:id="@+id/progressActive"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="12dp"
+                            android:layout_gravity="bottom"
+                            android:progressDrawable="@drawable/bg_duck_track"
+                            tools:progress="42" />
+
+                        <com.airbnb.lottie.LottieAnimationView
+                            android:id="@+id/animRunner"
+                            android:layout_width="112dp"
+                            android:layout_height="112dp"
+                            android:layout_gravity="bottom|start"
+                            android:layout_marginBottom="4dp"
+                            app:lottie_autoPlay="true"
+                            app:lottie_loop="true"
+                            app:lottie_rawRes="@raw/duck_run" />
+                    </FrameLayout>
+
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textFontWeight="700"
-                        android:textSize="16sp"
-                        tools:text="Converting Anime Reactions" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="14dp">
 
-                    <TextView
-                        android:id="@+id/txtActiveProgress"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp"
-                        tools:text="14 of 30 stickers ready" />
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
 
-                    <ProgressBar
-                        android:id="@+id/progressActive"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="8dp"
-                        android:layout_marginTop="12dp"
-                        android:importantForAccessibility="no"
-                        android:progressDrawable="@drawable/bg_progress_bar"
-                        tools:progress="42" />
+                            <TextView
+                                android:id="@+id/txtActiveTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textFontWeight="700"
+                                android:textSize="16sp"
+                                tools:text="Converting Anime Reactions" />
+
+                            <TextView
+                                android:id="@+id/txtActiveProgress"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="13sp"
+                                tools:text="14 of 30 stickers ready" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/txtActivePercent"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:textColor="?attr/colorPrimary"
+                            android:textFontWeight="700"
+                            android:textSize="20sp"
+                            tools:text="47%" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardImportTelegram"
+            <!-- The duck leans on the card, so he reaches up past this frame into the title row. -->
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="?attr/colorPrimary"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
+                android:clipChildren="false">
 
-                <LinearLayout
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardImportTelegram"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="22dp">
+                    android:layout_marginTop="@dimen/duck_headroom"
+                    app:cardBackgroundColor="?attr/colorPrimary"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/home_import_eyebrow"
-                        android:textColor="?attr/colorOnPrimary"
-                        android:textFontWeight="600"
-                        android:textSize="12sp" />
+                        android:orientation="vertical"
+                        android:padding="22dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:letterSpacing="-0.02"
-                        android:text="@string/home_import_title"
-                        android:textColor="?attr/colorOnPrimary"
-                        android:textFontWeight="700"
-                        android:textSize="23sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_import_eyebrow"
+                            android:textColor="?attr/colorOnPrimary"
+                            android:textFontWeight="600"
+                            android:textSize="12sp" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:alpha="0.88"
-                        android:lineHeight="20sp"
-                        android:text="@string/home_import_subtitle"
-                        android:textColor="?attr/colorOnPrimary"
-                        android:textSize="14sp" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:letterSpacing="-0.02"
+                            android:text="@string/home_import_title"
+                            android:textColor="?attr/colorOnPrimary"
+                            android:textFontWeight="700"
+                            android:textSize="23sp" />
 
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:alpha="0.88"
+                            android:lineHeight="20sp"
+                            android:text="@string/home_import_subtitle"
+                            android:textColor="?attr/colorOnPrimary"
+                            android:textSize="14sp" />
+
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.airbnb.lottie.LottieAnimationView
+                    android:id="@+id/animDuck"
+                    android:layout_width="114dp"
+                    android:layout_height="129dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-55dp"
+                    android:layout_marginEnd="8dp"
+                    android:importantForAccessibility="no" />
+            </FrameLayout>
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardManualUpload"
