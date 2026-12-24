@@ -394,7 +394,8 @@ class ConversionManager(
         return try {
             setStatus(item.entityId, STATUS_CONVERTING, null)
             val output = File(finalDir, "${item.sticker.fileUniqueId}.webp")
-            val result = conversionEngine.convertSticker(cacheFile, output, currentPackIsAnimated)
+            // By sticker, not by pack: a mixed Telegram pack is exported as separate still and animated packs.
+            val result = conversionEngine.convertSticker(cacheFile, output, item.sticker.isAnimated || item.sticker.isVideo)
             if (result is StickerConversionResult.Success) {
                 ensureTrayIcon(finalDir, output)
                 setStatus(item.entityId, STATUS_READY, output.absolutePath)

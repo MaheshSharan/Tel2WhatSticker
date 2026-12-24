@@ -30,7 +30,7 @@ The format is read from the file's first bytes, not its name.
 
 - Animations longer than 10 s are cut, not sped up.
 - When frames are dropped, their time goes to the frame before, so playback speed stays the same.
-- A still image in an animated pack becomes two 500 ms frames.
+- A still image in an animated pack becomes two 500 ms frames. WhatsApp rejects animated stickers with one frame, so if every frame looks the same, one corner pixel changes slightly to keep two.
 
 ## Encoding still stickers
 

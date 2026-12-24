@@ -64,16 +64,15 @@ class StickerConversionEngine(private val context: Context) {
         }
         outputFile.parentFile?.mkdirs()
         return try {
-            when (val type = detect(inputFile)) {
-                SourceType.STILL -> if (isAnimatedPack) {
-                    animatedSemaphore.withPermit { stillAsAnimated(inputFile, outputFile) }
-                } else {
-                    staticSemaphore.withPermit { staticConverter.convert(inputFile, outputFile, config) }
-                }
-                SourceType.GIF, SourceType.ANIMATED_WEBP -> longSourceSemaphore.withPermit {
+            val type = detect(inputFile)
+            when {
+                // The pack decides, not the file: a GIF or animated WebP can hold a single frame.
+                !isAnimatedPack -> staticSemaphore.withPermit { staticConverter.convert(inputFile, outputFile, config) }
+                type == SourceType.STILL -> animatedSemaphore.withPermit { stillAsAnimated(inputFile, outputFile) }
+                type == SourceType.GIF || type == SourceType.ANIMATED_WEBP -> longSourceSemaphore.withPermit {
                     animatedSemaphore.withPermit { animated(inputFile, outputFile, type) }
                 }
-                SourceType.TGS, SourceType.WEBM -> animatedSemaphore.withPermit { animated(inputFile, outputFile, type) }
+                else -> animatedSemaphore.withPermit { animated(inputFile, outputFile, type) }
             }
         } catch (e: CancellationException) {
             throw e

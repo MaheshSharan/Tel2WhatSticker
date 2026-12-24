@@ -1,5 +1,6 @@
 package com.maheshsharan.tel2what.data.repository
 
+import android.util.Log
 import com.maheshsharan.tel2what.data.local.dao.StickerDao
 import com.maheshsharan.tel2what.data.local.entity.StickerEntity
 import com.maheshsharan.tel2what.data.local.entity.StickerPackEntity
@@ -7,6 +8,11 @@ import com.maheshsharan.tel2what.data.network.FileDownloader
 import com.maheshsharan.tel2what.data.network.TelegramBotApi
 import com.maheshsharan.tel2what.data.network.model.TelegramStickerSet
 import com.maheshsharan.tel2what.engine.BatchPartitioner
+import com.maheshsharan.tel2what.engine.ConversionConfig
+import com.maheshsharan.tel2what.engine.StickerConversionEngine
+import com.maheshsharan.tel2what.engine.StickerConversionResult
+import com.maheshsharan.tel2what.engine.WhatsAppStickerValidator
+import com.maheshsharan.tel2what.service.STATUS_FAILED
 import com.maheshsharan.tel2what.utils.ImageProcessor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +22,8 @@ import java.io.File
 class StickerRepository(
     private val stickerDao: StickerDao,
     private val telegramBotApi: TelegramBotApi,
-    private val fileDownloader: FileDownloader
+    private val fileDownloader: FileDownloader,
+    private val conversionEngine: StickerConversionEngine
 ) {
 
     fun getAllPacks(): Flow<List<StickerPackEntity>> = stickerDao.getAllPacks()
@@ -96,7 +103,11 @@ class StickerRepository(
             val parent = stickerDao.getPackById(parentPackId) ?: return@withContext emptyList()
             val children = stickerDao.getChildPacksSync(parentPackId)
             val exportedIds = children.filter { it.isExported }.map { it.identifier }.toSet()
-            val newStickers = stickerDao.getSelectedReadyStickersForPackSync(parentPackId).filter { it.exportPackId !in exportedIds }
+            val (newStickers, broken) = stickerDao.getSelectedReadyStickersForPackSync(parentPackId)
+                .filter { it.exportPackId !in exportedIds }
+                .partition { makeUsable(it, conversionEngine) }
+            broken.forEach { stickerDao.updateStickerStatus(it.id, STATUS_FAILED) }
+            check(broken.isEmpty() || newStickers.size >= BatchPartitioner.MIN_STICKERS) { "Only ${newStickers.size} usable stickers" }
             val chunks = BatchPartitioner.partition(newStickers)
 
             val packDir = File(appFilesDir, "packs/$parentPackId").apply { mkdirs() }
@@ -107,6 +118,19 @@ class StickerRepository(
             stickerDao.replaceExportBatches(children.filter { !it.isExported }.map { it.identifier }, batches)
             stickerDao.getChildPacksSync(parentPackId)
         }
+}
+
+/**
+ * Versions before 1.2.2 could save a sticker that makes WhatsApp reject its whole pack, so every file
+ * is checked and a bad one converted again. False when it can't be saved.
+ */
+private suspend fun makeUsable(sticker: StickerEntity, engine: StickerConversionEngine): Boolean {
+    val file = File(sticker.imageFile)
+    val check = WhatsAppStickerValidator.validateOutput(file, sticker.isAnimated, ConversionConfig())
+    if (check is StickerConversionResult.Success) return true
+    val fixed = engine.convertSticker(file, file, sticker.isAnimated) is StickerConversionResult.Success
+    Log.w("Tel2What:Repository", "$check Converted again: $fixed")
+    return fixed
 }
 
 /**

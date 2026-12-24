@@ -60,7 +60,8 @@ class AppContainer(context: Context) {
         StickerRepository(
             stickerDao = database.stickerDao(),
             telegramBotApi = telegramBotApi,
-            fileDownloader = fileDownloader
+            fileDownloader = fileDownloader,
+            conversionEngine = conversionEngine
         )
     }
 

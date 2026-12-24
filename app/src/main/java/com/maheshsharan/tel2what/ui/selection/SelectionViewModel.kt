@@ -151,6 +151,7 @@ class SelectionViewModel(
             } catch (_: Exception) {
                 _state.value = _state.value.copy(isPreparing = false)
                 _events.send(SelectionEvent.PrepareFailed)
+                load(pack) // stickers that turned out unusable leave the list
             }
         }
     }
